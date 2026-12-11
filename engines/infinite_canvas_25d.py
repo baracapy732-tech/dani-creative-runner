@@ -1,48 +1,138 @@
+#!/usr/bin/env python3
 """
-Dani Creative Co. - Infinite Canvas 2.5D/3D Render Runner (16 GB GitHub Runner / Local)
-Deterministic 1080x1920 @ 60fps Chromium frame capture -> FFmpeg master (+ optional audio & watermark).
-Supports:
-  --mode contact-sheet : Fast 6-frame keyframe contact sheet PNG for approval before full render.
-  --mode render        : Full 60fps MP4 master + optional -14 LUFS audio mux + optional watermarked preview.
+Dani Creative Co. - Infinite Canvas 2.5D/3D Render Runner (Studio v7.0, 16 GB GitHub Runner / Local)
+Single consolidated 60fps Chromium -> FFmpeg commercial & content render engine.
+
+Features:
+  - Waits for document.fonts.ready before capturing Frame 0 (zero fallback system fonts)
+  - Supports both window.renderFrame(t) and window.__renderFrame(t)
+  - --mode contact-sheet : Fast 6-frame 3x2 contact sheet PNG with 12% H / 18% V safe-zone overlay (9:16)
+  - --mode render        : Full 60fps MP4 master with -maxrate 8M -bufsize 16M, -14 LUFS / <= -1.0 dBTP
+                           audio mastering, post-AAC TruePeak audit, optional --max-mb size gate
+                           (15 MB for Tracks 1 & 2, 0 for Track 3), and optional --watermark-out preview.
 """
 
 import argparse
 import io
+import json
+import re
 import subprocess
+import sys
 from pathlib import Path
 from PIL import Image, ImageDraw
 from playwright.sync_api import sync_playwright
 
 
-def render_contact_sheet(html_path: Path, duration: float, out_png: Path, width: int, height: int):
+def _resolve_render_fn(page) -> str:
+    fn_name = page.evaluate(
+        "() => typeof window.renderFrame === 'function' ? 'renderFrame' "
+        ": (typeof window.__renderFrame === 'function' ? '__renderFrame' : '')"
+    )
+    if not fn_name:
+        raise RuntimeError(
+            "Scene HTML must define window.renderFrame(t) or window.__renderFrame(t)."
+        )
+    return fn_name
+
+
+def _wait_for_ready(page) -> None:
+    page.evaluate("() => document.fonts ? document.fonts.ready : Promise.resolve()")
+    page.wait_for_timeout(150)
+
+
+def _draw_safe_zone(img: Image.Image) -> Image.Image:
+    """Draw subtle 12% H / 18% V mobile title-safe box on 9:16 preview thumbnails."""
+    w, h = img.size
+    if h <= w:
+        return img
+    annotated = img.copy()
+    draw = ImageDraw.Draw(annotated)
+    x0, x1 = int(round(w * 0.12)), int(round(w * 0.88))
+    y0, y1 = int(round(h * 0.18)), int(round(h * 0.82))
+    draw.rectangle([x0, y0, x1, y1], outline=(0, 230, 180), width=2)
+    return annotated
+
+
+def verify_audio_levels(mp4_path: Path, max_tp_dbtp: float = -1.0) -> dict:
+    """Run FFmpeg loudnorm measurement pass on final AAC MP4 to verify LUFS and TruePeak."""
+    proc = subprocess.run(
+        [
+            "ffmpeg", "-hide_banner", "-nostats",
+            "-i", str(mp4_path),
+            "-af", "loudnorm=I=-14:TP=-1.5:LRA=11:print_format=json",
+            "-f", "null", "-",
+        ],
+        capture_output=True,
+        text=True,
+    )
+    stderr = proc.stderr or ""
+    m = re.search(r"\{[^{}]*\"input_i\"[^{}]*\}", stderr, re.DOTALL)
+    if not m:
+        print("[WARN] Could not parse loudnorm JSON from FFmpeg output.", file=sys.stderr)
+        return {}
+    stats = json.loads(m.group(0))
+    lufs = float(stats.get("input_i", -99.0))
+    tp = float(stats.get("input_tp", 0.0))
+    print(f"[AUDIO AUDIT] Measured: {lufs:.2f} LUFS | TruePeak: {tp:.2f} dBTP", flush=True)
+    if tp > max_tp_dbtp:
+        raise RuntimeError(
+            f"Post-AAC TruePeak {tp:.2f} dBTP exceeds limit {max_tp_dbtp:.2f} dBTP on {mp4_path}"
+        )
+    return {"lufs": lufs, "true_peak_dbtp": tp}
+
+
+def render_contact_sheet(
+    html_path: Path,
+    duration: float,
+    out_png: Path,
+    width: int,
+    height: int,
+    fps: int = 60,
+    show_safe_zone: bool = True,
+):
     timestamps = [round(duration * r, 3) for r in (0.0, 0.2, 0.4, 0.6, 0.8, 0.96)]
     frames = []
     with sync_playwright() as p:
-        browser = p.chromium.launch()
+        browser = p.chromium.launch(args=["--no-sandbox", "--disable-gpu-sandbox"])
         page = browser.new_page(viewport={"width": width, "height": height}, device_scale_factor=1)
         page.goto(html_path.resolve().as_uri(), wait_until="networkidle")
+        _wait_for_ready(page)
+        fn_name = _resolve_render_fn(page)
         for ts in timestamps:
-            page.evaluate(f"window.renderFrame({ts})")
+            page.evaluate(f"window.{fn_name}({ts:.6f})")
             raw = page.screenshot(type="png")
-            frames.append((ts, Image.open(io.BytesIO(raw)).convert("RGB")))
+            img = Image.open(io.BytesIO(raw)).convert("RGB")
+            frames.append((ts, img))
         browser.close()
 
-    thumb_w, thumb_h = 360, int(360 * height / width)
+    thumb_w = 360
+    thumb_h = int(round(360 * height / width))
     pad = 24
     cols, rows = 3, 2
-    sheet = Image.new("RGB", (cols * thumb_w + (cols + 1) * pad, rows * (thumb_h + 36) + (rows + 1) * pad), (18, 18, 20))
+    sheet = Image.new(
+        "RGB",
+        (cols * thumb_w + (cols + 1) * pad, rows * (thumb_h + 36) + (rows + 1) * pad),
+        (18, 18, 20),
+    )
     draw = ImageDraw.Draw(sheet)
 
     for idx, (ts, img) in enumerate(frames):
         r, c = divmod(idx, cols)
         x = pad + c * (thumb_w + pad)
         y = pad + r * (thumb_h + 36 + pad)
-        sheet.paste(img.resize((thumb_w, thumb_h), Image.Resampling.LANCZOS), (x, y))
-        draw.text((x + 6, y + thumb_h + 8), f"t = {ts:.2f}s (frame {int(round(ts * 60))})", fill=(235, 235, 235))
+        thumb = img.resize((thumb_w, thumb_h), Image.Resampling.LANCZOS)
+        if show_safe_zone:
+            thumb = _draw_safe_zone(thumb)
+        sheet.paste(thumb, (x, y))
+        draw.text(
+            (x + 6, y + thumb_h + 8),
+            f"t = {ts:.2f}s (frame {int(round(ts * fps))})",
+            fill=(235, 235, 235),
+        )
 
     out_png.parent.mkdir(parents=True, exist_ok=True)
     sheet.save(out_png)
-    print(f"CONTACT_SHEET_OK: {out_png}")
+    print(f"CONTACT_SHEET_OK: {out_png}", flush=True)
 
 
 def render_video(
@@ -54,6 +144,7 @@ def render_video(
     height: int,
     audio_path: Path | None = None,
     watermark_out: Path | None = None,
+    max_mb: float = 15.0,
 ):
     total_frames = int(round(duration * fps))
     out_mp4.parent.mkdir(parents=True, exist_ok=True)
@@ -68,19 +159,23 @@ def render_video(
         "-c:v", "libx264",
         "-pix_fmt", "yuv420p",
         "-preset", "medium",
-        "-crf", "18",
+        "-crf", "19",
+        "-maxrate", "8M",
+        "-bufsize", "16M",
         "-movflags", "+faststart",
         str(silent_mp4),
     ]
     proc = subprocess.Popen(ffmpeg_cmd, stdin=subprocess.PIPE)
 
     with sync_playwright() as p:
-        browser = p.chromium.launch()
+        browser = p.chromium.launch(args=["--no-sandbox", "--disable-gpu-sandbox"])
         page = browser.new_page(viewport={"width": width, "height": height}, device_scale_factor=1)
         page.goto(html_path.resolve().as_uri(), wait_until="networkidle")
+        _wait_for_ready(page)
+        fn_name = _resolve_render_fn(page)
         for f in range(total_frames):
             t = f / fps
-            page.evaluate(f"window.renderFrame({t:.6f})")
+            page.evaluate(f"window.{fn_name}({t:.6f})")
             png_bytes = page.screenshot(type="png")
             proc.stdin.write(png_bytes)
             if (f + 1) % 60 == 0 or f + 1 == total_frames:
@@ -92,22 +187,30 @@ def render_video(
     if ret != 0:
         raise RuntimeError(f"FFmpeg video encode failed with exit code {ret}")
 
-    if audio_path and audio_path.exists():
+    if audio_path:
+        if not audio_path.exists() or audio_path.stat().st_size < 16384:
+            raise RuntimeError(f"Invalid or missing real audio file: {audio_path}")
         subprocess.run([
             "ffmpeg", "-y",
             "-i", str(silent_mp4),
             "-i", str(audio_path),
             "-map", "0:v:0", "-map", "1:a:0",
             "-c:v", "copy",
-            "-af", "loudnorm=I=-14:TP=-1.5:LRA=11,alimiter=limit=0.89",
+            "-af", "loudnorm=I=-14:TP=-1.6:LRA=11,alimiter=limit=0.88",
             "-c:a", "aac", "-b:a", "192k",
             "-shortest",
             "-movflags", "+faststart",
             str(out_mp4),
         ], check=True)
         silent_mp4.unlink(missing_ok=True)
+        verify_audio_levels(out_mp4, max_tp_dbtp=-1.0)
 
-    print(f"RENDER_MASTER_OK: {out_mp4}")
+    size_mb = out_mp4.stat().st_size / (1024 * 1024)
+    print(f"RENDER_MASTER_OK: {out_mp4} ({size_mb:.2f} MB)", flush=True)
+    if max_mb > 0 and size_mb > max_mb:
+        raise RuntimeError(
+            f"Master {out_mp4.name} is {size_mb:.2f} MB, exceeding --max-mb {max_mb:.2f} MB cap."
+        )
 
     if watermark_out:
         watermark_out.parent.mkdir(parents=True, exist_ok=True)
@@ -115,15 +218,16 @@ def render_video(
             "ffmpeg", "-y",
             "-i", str(out_mp4),
             "-vf", "drawtext=text='DANI CREATIVE CO. PREVIEW':fontcolor=white@0.28:fontsize=46:x=(w-text_w)/2:y=(h-text_h)/2",
-            "-c:v", "libx264", "-crf", "21", "-pix_fmt", "yuv420p",
+            "-c:v", "libx264", "-crf", "21", "-maxrate", "6M", "-bufsize", "12M", "-pix_fmt", "yuv420p",
             "-c:a", "copy", "-movflags", "+faststart",
             str(watermark_out),
         ], check=True)
-        print(f"RENDER_WATERMARK_OK: {watermark_out}")
+        wm_mb = watermark_out.stat().st_size / (1024 * 1024)
+        print(f"RENDER_WATERMARK_OK: {watermark_out} ({wm_mb:.2f} MB)", flush=True)
 
 
 def main():
-    ap = argparse.ArgumentParser(description="Dani Creative Co. Infinite Canvas 2.5D/3D Render Runner")
+    ap = argparse.ArgumentParser(description="Dani Creative Co. Studio v7.0 2.5D/3D Render Runner")
     ap.add_argument("--html", required=True, help="Scene HTML file exposing window.renderFrame(t)")
     ap.add_argument("--mode", choices=["contact-sheet", "render"], default="contact-sheet")
     ap.add_argument("--duration", type=float, default=10.0)
@@ -131,19 +235,27 @@ def main():
     ap.add_argument("--width", type=int, default=1080)
     ap.add_argument("--height", type=int, default=1920)
     ap.add_argument("--out", required=True, help="Output PNG (contact-sheet) or MP4 (render)")
-    ap.add_argument("--audio", default="", help="Optional audio track to mux at -14 LUFS")
-    ap.add_argument("--watermark-out", default="", help="Optional watermarked preview MP4 path")
+    ap.add_argument("--audio", default="", help="Optional real audio track to mux at -14 LUFS")
+    ap.add_argument("--watermark-out", default="", help="Optional watermarked preview MP4 path (Track 1)")
+    ap.add_argument("--max-mb", type=float, default=15.0, help="Max file size in MB (0 = unlimited for Track 3)")
+    ap.add_argument("--no-safe-zone", action="store_true", help="Disable 12% H / 18% V safe-zone box on contact sheet")
     args = ap.parse_args()
 
     html_path = Path(args.html)
     out_path = Path(args.out)
 
     if args.mode == "contact-sheet":
-        render_contact_sheet(html_path, args.duration, out_path, args.width, args.height)
+        render_contact_sheet(
+            html_path, args.duration, out_path, args.width, args.height,
+            fps=args.fps, show_safe_zone=not args.no_safe_zone,
+        )
     else:
         audio = Path(args.audio) if args.audio else None
         wm = Path(args.watermark_out) if args.watermark_out else None
-        render_video(html_path, args.duration, args.fps, out_path, args.width, args.height, audio, wm)
+        render_video(
+            html_path, args.duration, args.fps, out_path, args.width, args.height,
+            audio_path=audio, watermark_out=wm, max_mb=args.max_mb,
+        )
 
 
 if __name__ == "__main__":

@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       script_path:
-        description: "Python script to run (e.g. jobs/smoke_test.py)"
+        description: "Python script to run (e.g. jobs/smoke_test.py or engines/infinite_canvas_25d.py)"
         required: true
         default: "jobs/smoke_test.py"
         type: string
@@ -13,13 +13,18 @@ on:
         required: false
         default: ""
         type: string
+      install_playwright:
+        description: "Install Playwright Chromium (cached across runs)"
+        required: false
+        default: true
+        type: boolean
       install_earshot:
         description: "Install CPU PyTorch + Earshot audio QA/SFX toolkit"
         required: false
         default: false
         type: boolean
       output_file:
-        description: "Output file path to upload (optional, e.g. output/final_60fps.mp4)"
+        description: "Output file path to upload to private Google Drive (optional)"
         required: false
         default: ""
         type: string
@@ -28,6 +33,11 @@ on:
         required: false
         default: ""
         type: string
+      upload_artifact:
+        description: "Publish GitHub Actions artifact (keep false on client jobs for privacy)"
+        required: false
+        default: false
+        type: boolean
 
 jobs:
   render:
@@ -56,10 +66,20 @@ jobs:
           python3 -m pip install --upgrade pip -q
           pip install -q -r requirements.txt
 
+      - name: Cache Playwright Chromium
+        if: inputs.install_playwright == true
+        id: playwright-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-${{ runner.os }}-${{ hashFiles('requirements.txt') }}
+
       - name: Install Playwright Chromium
-        if: inputs.install_earshot == false
+        if: inputs.install_playwright == true
         run: |
-          playwright install chromium
+          if [ "${{ steps.playwright-cache.outputs.cache-hit }}" != "true" ]; then
+            playwright install chromium
+          fi
           playwright install-deps chromium
 
       - name: Install Earshot (CPU PyTorch + listen/images)
@@ -84,8 +104,8 @@ jobs:
           python3 tools/drive_uploader.py upload --token /tmp/drive_token.json --file "${{ inputs.output_file }}" --folder-id "${{ inputs.drive_folder_id }}"
           rm -f /tmp/drive_token.json
 
-      - name: Save output artifact (7 days)
-        if: inputs.output_file != ''
+      - name: Save output artifact (opt-in only, disabled on client runs)
+        if: inputs.upload_artifact == true && inputs.output_file != ''
         uses: actions/upload-artifact@v4
         with:
           name: studio-render-output

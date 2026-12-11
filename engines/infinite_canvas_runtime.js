@@ -1,6 +1,7 @@
 /**
- * Dani Creative Co. - Infinite Canvas 2.5D/3D Runtime (Zero-Template Engine)
- * Pure camera math, Z-depth staging, and parented Vox "Cut the Curve" transitions.
+ * Dani Creative Co. - Infinite Canvas 2.5D/3D Runtime (Studio v7.0, Zero-Template Engine)
+ * Pure optical camera math (36mm full-frame sensor_fit='AUTO'), Z-depth staging,
+ * and parented Vox "Cut the Curve" transitions.
  * Contains ZERO hardcoded colors, layouts, fonts, or art styles.
  */
 
@@ -26,16 +27,39 @@ export function lerp(a, b, t) {
   return a + (b - a) * t;
 }
 
+/**
+ * Exact 36mm full-frame optical conversion matching camera_math.py and Blender sensor_fit='AUTO'.
+ * Returns CSS perspective in px for any viewport width/height.
+ */
+export function lensToPerspective(lensMm = 35, width = 1080, height = 1920, sensorLongMm = 36) {
+  const longPx = Math.max(width, height);
+  const sensorH = sensorLongMm * (height / longPx);
+  return (height * lensMm) / sensorH;
+}
+
+/**
+ * Bind deterministic frame callback to both window.renderFrame and window.__renderFrame
+ * so every Studio v7.0 runner and harness shares one contract.
+ */
+export function registerRenderFrame(fn) {
+  window.renderFrame = fn;
+  window.__renderFrame = fn;
+}
+
 export class InfiniteCameraRig {
-  constructor(keyframes) {
+  constructor(keyframes, opts = {}) {
     this.keyframes = [...keyframes].sort((a, b) => a.t - b.t);
+    this.width = opts.width ?? 1080;
+    this.height = opts.height ?? 1920;
+    this.defaultLensMm = opts.lensMm ?? 35;
   }
 
   sample(t) {
     const kfs = this.keyframes;
-    if (!kfs.length) return { x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0, scale: 1 };
-    if (t <= kfs[0].t) return { rx: 0, ry: 0, rz: 0, scale: 1, ...kfs[0] };
-    if (t >= kfs[kfs.length - 1].t) return { rx: 0, ry: 0, rz: 0, scale: 1, ...kfs[kfs.length - 1] };
+    const base = { x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0, lensMm: this.defaultLensMm };
+    if (!kfs.length) return base;
+    if (t <= kfs[0].t) return { ...base, ...kfs[0] };
+    if (t >= kfs[kfs.length - 1].t) return { ...base, ...kfs[kfs.length - 1] };
 
     for (let i = 0; i < kfs.length - 1; i++) {
       const a = kfs[i];
@@ -52,20 +76,28 @@ export class InfiniteCameraRig {
           rx: lerp(a.rx ?? 0, b.rx ?? 0, u),
           ry: lerp(a.ry ?? 0, b.ry ?? 0, u),
           rz: lerp(a.rz ?? 0, b.rz ?? 0, u),
-          scale: lerp(a.scale ?? 1, b.scale ?? 1, u),
+          lensMm: lerp(a.lensMm ?? this.defaultLensMm, b.lensMm ?? this.defaultLensMm, u),
         };
       }
     }
-    return { rx: 0, ry: 0, rz: 0, scale: 1, ...kfs[kfs.length - 1] };
+    return { ...base, ...kfs[kfs.length - 1] };
   }
 
-  applyToWorld(worldEl, t) {
+  /**
+   * Applies optical perspective to stageEl (if provided) and true 3D camera transform to worldEl
+   * without pre-rotation scale() warping Z-depth.
+   */
+  applyToWorld(worldEl, t, stageEl = null) {
     const c = this.sample(t);
+    const persp = lensToPerspective(c.lensMm, this.width, this.height);
+    if (stageEl) {
+      stageEl.style.perspective = `${persp.toFixed(1)}px`;
+    }
     worldEl.style.transform =
-      `scale(${c.scale.toFixed(5)}) ` +
+      `translateZ(${persp.toFixed(1)}px) ` +
       `rotateX(${(-c.rx).toFixed(4)}deg) rotateY(${(-c.ry).toFixed(4)}deg) rotateZ(${(-c.rz).toFixed(4)}deg) ` +
-      `translate3d(${(-c.x).toFixed(2)}px, ${(-c.y).toFixed(2)}px, ${(-c.z).toFixed(2)}px)`;
-    return c;
+      `translate3d(${(-c.x).toFixed(2)}px, ${(-c.y).toFixed(2)}px, ${(-c.z - persp).toFixed(2)}px)`;
+    return { ...c, perspectivePx: persp };
   }
 }
 
@@ -92,7 +124,9 @@ export function applyVoxCutTheCurve({
 
   parentEl.style.transform = `translate3d(${x.toFixed(2)}px, ${y.toFixed(2)}px, ${z.toFixed(2)}px) rotateZ(${rz.toFixed(3)}deg) scale(${s.toFixed(5)})`;
 
-  const showB = t >= tPeak;
+  const mid = (tStart + tEnd) / 2;
+  const cutTime = typeof tPeak === "number" ? tPeak : mid;
+  const showB = t >= cutTime;
   elA.style.visibility = showB ? "hidden" : "visible";
   elB.style.visibility = showB ? "visible" : "hidden";
 }

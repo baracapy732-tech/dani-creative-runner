@@ -64,9 +64,11 @@ def setup_cycles_scene(
     return scene
 
 
-def create_infinite_camera(name: str = "StudioInfiniteCam", lens_mm: float = 35.0):
+def create_infinite_camera(name: str = "StudioInfiniteCam", lens_mm: float = 35.0, sensor_width_mm: float = 36.0):
     cam_data = bpy.data.cameras.new(name)
-    cam_data.lens = lens_mm
+    cam_data.sensor_fit = "AUTO"
+    cam_data.sensor_width = float(sensor_width_mm)
+    cam_data.lens = float(lens_mm)
     cam_data.clip_start = 0.05
     cam_data.clip_end = 5000.0
     cam_obj = bpy.data.objects.new(name, cam_data)
@@ -100,12 +102,21 @@ def vox_cut_the_curve(
     obj_a,
     obj_b,
     frame_start: int,
-    frame_peak: int,
+    frame_peak: int | None,
     frame_end: int,
     delta_loc=(0.0, 0.0, 0.0),
     delta_rot_deg=(0.0, 0.0, 0.0),
     end_scale=None,
 ):
+    midpoint = (frame_start + frame_end) // 2
+    if frame_peak is None:
+        frame_peak = midpoint
+    elif abs(frame_peak - midpoint) > 1:
+        raise ValueError(
+            f"vox_cut_the_curve uses EXPO EASE_IN_OUT whose peak velocity is at midpoint "
+            f"frame {midpoint}, but got frame_peak={frame_peak}."
+        )
+
     obj_b.parent = obj_a
     obj_b.matrix_parent_inverse = obj_a.matrix_world.inverted()
 
