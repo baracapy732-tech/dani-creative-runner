@@ -31,7 +31,7 @@ def download_drive_file(file_id: str, dest: Path) -> None:
     raw_token = os.environ.get("DRIVE_TOKEN_JSON", "").strip()
     if not raw_token:
         raise RuntimeError("DRIVE_TOKEN_JSON environment variable is empty.")
-    token = get_access_token(json.loads(raw_token))
+    token = get_access_token(json.loads(raw_token.lstrip("\ufeff")))
     url = f"https://www.googleapis.com/drive/v3/files/{file_id}?alt=media"
     req = urllib.request.Request(url, headers={"Authorization": f"Bearer {token}"})
     dest.parent.mkdir(parents=True, exist_ok=True)

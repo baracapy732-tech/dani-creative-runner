@@ -57,7 +57,7 @@ def load_creds(token_path: str) -> Dict[str, Any]:
     if not os.path.isfile(token_path):
         fail(f"Token file not found: {token_path}")
     try:
-        with open(token_path, "r", encoding="utf-8") as fh:
+        with open(token_path, "r", encoding="utf-8-sig") as fh:
             creds = json.load(fh)
     except (OSError, json.JSONDecodeError) as exc:
         fail(f"Failed to read token JSON '{token_path}': {exc}")
