@@ -1,0 +1,9 @@
+output/
+__pycache__/
+*.pyc
+.env
+*token*.json
+*.mp4
+*.mov
+*.wav
+*.tmp
