@@ -1,13 +1,16 @@
 #!/usr/bin/env python3
 """
-Mission Control - Resumable Google Drive Large-File Uploader (Zero 10 MB Cap)
+Mission Control - Resumable Google Drive Large-File Uploader & Downloader (Zero 10 MB Cap)
 Uploads files of any size (30 MB, 500 MB, multi-GB) directly to Google Drive
-using 8 MiB resumable chunks via saved OAuth2 refresh token.
+using 8 MiB resumable chunks via saved OAuth2 refresh token, and downloads
+private client assets by file ID or folder ID without committing them to git.
 
 Commands:
   python3 drive_uploader.py check --token drive_token.json
   python3 drive_uploader.py upload --token drive_token.json --file video.mp4 --folder-id FOLDER_ID [--name title.mp4]
   python3 drive_uploader.py upload --token drive_token.json --file video.mp4 --update-file-id FILE_ID
+  python3 drive_uploader.py download --token drive_token.json --file-id FILE_ID --out path/to/file
+  python3 drive_uploader.py download --token drive_token.json --folder-id FOLDER_ID --out-dir work_inputs
 """
 from __future__ import annotations
 
@@ -18,7 +21,7 @@ import os
 import re
 import sys
 import time
-from typing import Any, Dict, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 CA_BUNDLE_PATH = "/etc/ssl/certs/ca-certificates.crt"
 if not os.environ.get("REQUESTS_CA_BUNDLE", "").strip() and os.path.exists(CA_BUNDLE_PATH):
@@ -35,6 +38,7 @@ DRIVE_API_BASE = "https://www.googleapis.com/drive/v3"
 DRIVE_UPLOAD_URL = "https://www.googleapis.com/upload/drive/v3/files"
 
 CHUNK_SIZE = 8 * 1024 * 1024  # 8 MiB (strict multiple of 256 KiB)
+DOWNLOAD_CHUNK_SIZE = 1024 * 1024  # 1 MiB
 DEFAULT_TIMEOUT = 60
 UPLOAD_TIMEOUT = 300
 MAX_RETRIES = 4
@@ -144,6 +148,124 @@ def cmd_check(token_path: str) -> None:
     usage_gb = int(quota.get("usage", 0)) / (1024 ** 3)
     print(f"Drive Auth OK: {user.get('displayName')} ({user.get('emailAddress')})")
     print(f"Storage: {usage_gb:.2f} GB used / {limit_tb:.2f} TB limit")
+
+
+def _download_single_file(
+    session: requests.Session,
+    creds: Dict[str, Any],
+    file_id: str,
+    dest_path: str,
+) -> str:
+    parent = os.path.dirname(os.path.abspath(dest_path))
+    if parent:
+        os.makedirs(parent, exist_ok=True)
+    url = f"{DRIVE_API_BASE}/files/{file_id}"
+    for attempt in range(MAX_RETRIES):
+        try:
+            with session.get(
+                url,
+                params={"alt": "media", "supportsAllDrives": "true"},
+                stream=True,
+                timeout=UPLOAD_TIMEOUT,
+            ) as resp:
+                if resp.status_code == 401 and attempt < MAX_RETRIES - 1:
+                    new_tok = refresh_access_token(session, creds)
+                    session.headers["Authorization"] = f"Bearer {new_tok}"
+                    continue
+                if resp.status_code in (429, 500, 502, 503, 504) and attempt < MAX_RETRIES - 1:
+                    time.sleep(2 ** attempt)
+                    continue
+                if resp.status_code != 200:
+                    fail(f"Download failed for {file_id} ({resp.status_code}): {resp.text[:300]}")
+                with open(dest_path, "wb") as out_fh:
+                    for chunk in resp.iter_content(chunk_size=DOWNLOAD_CHUNK_SIZE):
+                        if chunk:
+                            out_fh.write(chunk)
+            size_mb = os.path.getsize(dest_path) / 1e6
+            print(f"DOWNLOADED: {dest_path} ({size_mb:.2f} MB)", flush=True)
+            return dest_path
+        except requests.RequestException as exc:
+            if attempt < MAX_RETRIES - 1:
+                time.sleep(2 ** attempt)
+                continue
+            fail(f"Network error downloading {file_id}: {exc}")
+    fail(f"Download retries exhausted for {file_id}")
+    return dest_path
+
+
+def _list_folder_files(
+    session: requests.Session,
+    creds: Dict[str, Any],
+    folder_id: str,
+) -> List[Dict[str, Any]]:
+    files: List[Dict[str, Any]] = []
+    page_token: Optional[str] = None
+    query = (
+        f"'{folder_id}' in parents and trashed = false "
+        "and mimeType != 'application/vnd.google-apps.folder'"
+    )
+    while True:
+        params: Dict[str, Any] = {
+            "q": query,
+            "fields": "nextPageToken,files(id,name,mimeType,size)",
+            "pageSize": 100,
+            "supportsAllDrives": "true",
+            "includeItemsFromAllDrives": "true",
+        }
+        if page_token:
+            params["pageToken"] = page_token
+        resp = session.get(f"{DRIVE_API_BASE}/files", params=params, timeout=DEFAULT_TIMEOUT)
+        if resp.status_code == 401:
+            new_tok = refresh_access_token(session, creds)
+            session.headers["Authorization"] = f"Bearer {new_tok}"
+            resp = session.get(f"{DRIVE_API_BASE}/files", params=params, timeout=DEFAULT_TIMEOUT)
+        if resp.status_code != 200:
+            fail(f"Failed to list folder {folder_id} ({resp.status_code}): {resp.text[:300]}")
+        data = resp.json()
+        files.extend(data.get("files", []))
+        page_token = data.get("nextPageToken")
+        if not page_token:
+            break
+    return files
+
+
+def cmd_download(
+    token_path: str,
+    file_id: Optional[str],
+    out_path: Optional[str],
+    folder_id: Optional[str],
+    out_dir: Optional[str],
+) -> List[str]:
+    if bool(file_id) == bool(folder_id):
+        fail("Specify exactly one of --file-id (with --out) or --folder-id (with --out-dir).")
+
+    session, creds = init_authed_session(token_path)
+    downloaded: List[str] = []
+
+    if file_id:
+        if not out_path:
+            fail("--out is required when using --file-id.")
+        downloaded.append(_download_single_file(session, creds, file_id, out_path))
+        return downloaded
+
+    assert folder_id is not None
+    target_dir = out_dir or "work_inputs"
+    os.makedirs(target_dir, exist_ok=True)
+    items = _list_folder_files(session, creds, folder_id)
+    if not items:
+        print(f"No downloadable files found in Drive folder {folder_id}.", flush=True)
+        return downloaded
+
+    for item in items:
+        mime = item.get("mimeType", "")
+        if mime.startswith("application/vnd.google-apps."):
+            print(f"SKIPPING Google Workspace native file: {item.get('name')} ({mime})", flush=True)
+            continue
+        safe_name = os.path.basename(item.get("name") or item["id"])
+        dest = os.path.join(target_dir, safe_name)
+        downloaded.append(_download_single_file(session, creds, item["id"], dest))
+    print(f"DOWNLOAD_FOLDER_OK: {len(downloaded)} file(s) -> {target_dir}", flush=True)
+    return downloaded
 
 
 def cmd_upload(
@@ -261,7 +383,7 @@ def cmd_upload(
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser(description="Mission Control Resumable Google Drive Uploader")
+    ap = argparse.ArgumentParser(description="Mission Control Resumable Google Drive Uploader & Downloader")
     sub = ap.add_subparsers(dest="cmd", required=True)
 
     chk = sub.add_parser("check", help="Verify drive_token.json and quota")
@@ -275,11 +397,20 @@ def main() -> None:
     up.add_argument("--name", help="Override filename in Drive")
     up.add_argument("--mime", help="Override MIME type")
 
+    dl = sub.add_parser("download", help="Download a single Drive file or all files in a Drive folder")
+    dl.add_argument("--token", required=True)
+    dl.add_argument("--file-id", help="Drive file ID to download")
+    dl.add_argument("--out", help="Destination file path (required with --file-id)")
+    dl.add_argument("--folder-id", help="Drive folder ID whose files will be downloaded")
+    dl.add_argument("--out-dir", default="work_inputs", help="Destination directory (used with --folder-id)")
+
     args = ap.parse_args()
     if args.cmd == "check":
         cmd_check(args.token)
     elif args.cmd == "upload":
         cmd_upload(args.token, args.file, args.folder_id, args.update_file_id, args.name, args.mime)
+    elif args.cmd == "download":
+        cmd_download(args.token, args.file_id, args.out, args.folder_id, args.out_dir)
 
 
 if __name__ == "__main__":

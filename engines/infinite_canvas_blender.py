@@ -90,12 +90,13 @@ def animate_camera_path(cam_obj, keyframes: list[dict], handle_type: str = "AUTO
             cam_obj.data.lens = float(kf["lens"])
             cam_obj.data.keyframe_insert(data_path="lens", frame=f)
 
-    if cam_obj.animation_data and cam_obj.animation_data.action:
-        for fc in cam_obj.animation_data.action.fcurves:
-            for kp in fc.keyframe_points:
-                kp.interpolation = "BEZIER"
-                kp.handle_left_type = handle_type
-                kp.handle_right_type = handle_type
+    for anim_owner in (cam_obj, cam_obj.data):
+        if anim_owner.animation_data and anim_owner.animation_data.action:
+            for fc in anim_owner.animation_data.action.fcurves:
+                for kp in fc.keyframe_points:
+                    kp.interpolation = "BEZIER"
+                    kp.handle_left_type = handle_type
+                    kp.handle_right_type = handle_type
 
 
 def vox_cut_the_curve(

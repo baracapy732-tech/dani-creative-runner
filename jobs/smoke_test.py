@@ -7,12 +7,15 @@ print("=== Dani Creative Co. Cloud Runner Smoke Test ===")
 print(f"OS: {platform.system()} {platform.release()}")
 print(f"CPUs: {os.cpu_count()}")
 
-with open("/proc/meminfo", "r", encoding="utf-8") as f:
-    for line in f:
-        if line.startswith("MemTotal:"):
-            kb = int(line.split()[1])
-            print(f"RAM: {kb / (1024 * 1024):.2f} GB")
-            break
+if os.path.exists("/proc/meminfo"):
+    with open("/proc/meminfo", "r", encoding="utf-8") as f:
+        for line in f:
+            if line.startswith("MemTotal:"):
+                kb = int(line.split()[1])
+                print(f"RAM: {kb / (1024 * 1024):.2f} GB")
+                break
+else:
+    print("RAM: N/A (non-Linux host)")
 
 for tool in ["ffmpeg", "node", "python3"]:
     path = shutil.which(tool)

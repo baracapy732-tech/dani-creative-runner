@@ -59,7 +59,10 @@ def run_cmd(label: str, cmd: list[str]) -> str:
     if proc.stderr:
         print(proc.stderr.strip(), file=sys.stderr, flush=True)
     print(f"[{label} exit_code={proc.returncode}]", flush=True)
-    return (proc.stdout or "") + ("\n" + proc.stderr if proc.stderr else "")
+    if proc.returncode != 0:
+        err_detail = (proc.stderr or proc.stdout or "").strip()[:400]
+        raise RuntimeError(f"{label} failed with exit code {proc.returncode}: {err_detail}")
+    return proc.stdout or ""
 
 
 def probe_duration(media_path: Path) -> float:
@@ -86,7 +89,7 @@ def parse_beats_json(timeline_text: str, critique_text: str, media_path: Path) -
 
     events = []
     # Match lines containing timestamps like 0:01.25 or 1.25s
-    ts_pattern = re.compile(r"(?:(\d+):)?(\d+\.\d+)(?:s\b)?")
+    ts_pattern = re.compile(r"^\s*(?:(\d+):)?(\d+\.\d+)s?\b")
     for line in timeline_text.splitlines():
         stripped = line.strip()
         if not stripped:
