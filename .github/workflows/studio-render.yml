@@ -23,6 +23,11 @@ on:
         required: false
         default: false
         type: boolean
+      install_effectcraft:
+        description: "Install EffectCraft headless CLI (cached across runs)"
+        required: false
+        default: false
+        type: boolean
       drive_input_folder_id:
         description: "Optional private Google Drive input folder ID to download into work_inputs/ before running"
         required: false
@@ -94,6 +99,26 @@ jobs:
           pip install -q "earshot[listen,images] @ git+https://github.com/Leonxlnx/earshot"
           earshot doctor
 
+      - name: Cache EffectCraft CLI package
+        if: inputs.install_effectcraft == true
+        id: effectcraft-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/effectcraft
+          key: effectcraft-v0.26.0-nightly-20261213-${{ runner.os }}
+
+      - name: Install EffectCraft CLI
+        if: inputs.install_effectcraft == true
+        run: |
+          mkdir -p ~/.cache/effectcraft
+          DEB_PATH="$HOME/.cache/effectcraft/effectcraft.deb"
+          if [ ! -f "$DEB_PATH" ]; then
+            curl -fSL "https://github.com/storytold/effectcraft/releases/download/v0.26.0-nightly.20261213.49054223337.1.gf57b7a20a1de/effectcraft-0.26.0-nightly.20261213.49054223337.1.gf57b7a20a1de-linux-x86_64.deb" -o "$DEB_PATH"
+          fi
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq "$DEB_PATH"
+          effectcraft-cli --version
+
       - name: Download private client inputs from Google Drive
         if: inputs.drive_input_folder_id != ''
         env:
@@ -107,6 +132,8 @@ jobs:
       - name: Run Studio job
         env:
           DRIVE_TOKEN_JSON: ${{ secrets.DRIVE_TOKEN_JSON }}
+          EFFECTCRAFT_CPU_INFLIGHT: "2"
+          RAYON_NUM_THREADS: "4"
         run: |
           python3 "${{ inputs.script_path }}" ${{ inputs.script_args }}
 
