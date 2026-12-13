@@ -3,8 +3,8 @@
 EffectCraft Headless Cloud Runner Test: Chris Moran / Vox-Style Editorial Shot.
 
 Builds a 5.0s, 1920x1080, 60fps 2.5D editorial motion-graphics test composition
-via `effectcraft-cli script` (unconfined AE-style JSX + app.run engine commands),
-saves `.ecproj`, renders a QA PNG frame and a full H.264 MP4, and reports exact speed.
+via `effectcraft-cli script` (AE-style JSX + app.run engine commands), saves
+`.ecproj`, renders a QA PNG frame and full H.264 MP4, and reports render speed.
 """
 
 from __future__ import annotations
@@ -13,7 +13,6 @@ import json
 import math
 import random
 import subprocess
-import sys
 import time
 from pathlib import Path
 
@@ -67,12 +66,12 @@ def generate_archival_paper_textures() -> tuple[Path, Path]:
     mpx = mult.load()
     for y in range(gh):
         for x in range(gw):
-            n = rng.randint(-10, 4)
+            n = rng.randint(-9, 4)
             nx = (x / gw - 0.5) * 2.0
             ny = (y / gh - 0.5) * 2.0
-            vig = int(-28.0 * max(0.0, (nx * nx + ny * ny) - 0.30))
-            v = max(168, min(255, 248 + n + vig))
-            mpx[x, y] = (v, max(162, v - 3), max(156, v - 8))
+            vig = int(-26.0 * max(0.0, (nx * nx + ny * ny) - 0.30))
+            v = max(172, min(255, 249 + n + vig))
+            mpx[x, y] = (v, max(166, v - 3), max(160, v - 7))
     mult_img = mult.resize((w, h), Image.Resampling.BICUBIC).filter(ImageFilter.GaussianBlur(0.6))
     mult_img.save(mult_path)
 
@@ -81,7 +80,7 @@ def generate_archival_paper_textures() -> tuple[Path, Path]:
 
 def main() -> None:
     t0 = time.perf_counter()
-    print("=== EffectCraft Chris Moran / Vox-Style Headless Test ===", flush=True)
+    print("=== EffectCraft Chris Moran / Vox-Style Headless Test v2 ===", flush=True)
 
     paper_base, paper_mult = generate_archival_paper_textures()
     print(f"Generated procedural archival textures: {paper_base.name}, {paper_mult.name}", flush=True)
@@ -99,11 +98,21 @@ var paperMultPath = {json.dumps(str(paper_mult))};
 
 function safeRun(cmd, params) {{
     try {{
-        var res = app.run(cmd, params || {{}});
-        return res;
+        return app.run(cmd, params || {{}});
     }} catch (e) {{
         writeLn("WARN " + cmd + ": " + e);
         return null;
+    }}
+}}
+
+function setYRot(comp, layerName, deg) {{
+    try {{
+        var lyr = comp.layer(layerName);
+        if (lyr) {{
+            lyr.property("ADBE Transform Group").property("ADBE Rotate Y").setValue(deg);
+        }}
+    }} catch (e) {{
+        writeLn("WARN setYRot " + layerName + ": " + e);
     }}
 }}
 
@@ -117,47 +126,31 @@ var cRes = app.run("comp.new", {{
     background: "#EFE7D6"
 }});
 writeLn("Created comp: " + JSON.stringify(cRes));
+var comp = app.project.activeItem;
 
-// 1. Warm archival paper base (imported PNG or solid fallback)
-safeRun("layer.newSolid", {{
-    name: "ArchivalPaperBG",
-    width: 2400,
-    height: 1350,
-    color: "#EFE7D6"
-}});
-safeRun("layer.setSwitch", {{ layers: ["ArchivalPaperBG"], switch: "threeD", value: true }});
-safeRun("prop.set", {{ layer: "ArchivalPaperBG", path: "transform/position", value: [960, 540, 180] }});
-
-var impBase = safeRun("footage.import", {{ path: paperBasePath }});
-if (!impBase) {{
-    impBase = safeRun("file.import", {{ path: paperBasePath }});
-}}
-if (impBase) {{
-    writeLn("Imported base paper: " + JSON.stringify(impBase));
-    var itemId = impBase.item || impBase.id || (impBase.items && impBase.items[0]);
-    if (itemId) {{
-        var bgFoot = safeRun("layer.addItem", {{ item: itemId, name: "PaperTextureBase" }});
-        if (!bgFoot) {{
-            bgFoot = safeRun("layer.newFootage", {{ item: itemId, name: "PaperTextureBase" }});
-        }}
-        if (bgFoot) {{
-            safeRun("layer.setSwitch", {{ layers: ["PaperTextureBase"], switch: "threeD", value: true }});
-            safeRun("prop.set", {{ layer: "PaperTextureBase", path: "transform/position", value: [960, 540, 140] }});
-            safeRun("prop.set", {{ layer: "PaperTextureBase", path: "transform/scale", value: [128, 128, 100] }});
-        }}
+// 1. Warm archival paper base (imported PNG, positioned back at Z=+140 for parallax)
+var impBase = safeRun("file.import", {{ path: paperBasePath }});
+if (impBase && impBase.items && impBase.items.length > 0) {{
+    var bgFoot = safeRun("layer.addItem", {{ item: impBase.items[0] }});
+    if (bgFoot && bgFoot.layer) {{
+        var bgId = bgFoot.layer;
+        safeRun("layer.setSwitch", {{ layers: [bgId], switch: "threeD", value: true }});
+        safeRun("prop.set", {{ layer: bgId, path: "transform/position", value: [960, 540, 140] }});
+        safeRun("prop.set", {{ layer: bgId, path: "transform/scale", value: [130, 130, 100] }});
+        writeLn("Wired PaperTextureBase layer id=" + bgId);
     }}
 }}
 
-// 2. Editorial archival card plate (3D at Z=0)
+// 2. Editorial archival card plate (3D at Z=0, crisp ivory card with soft drop shadow)
 safeRun("layer.newSolid", {{
     name: "EditorialCard",
     width: 1380,
     height: 680,
-    color: "#F8F3E8"
+    color: "#F9F4E8"
 }});
 safeRun("layer.setSwitch", {{ layers: ["EditorialCard"], switch: "threeD", value: true }});
 safeRun("prop.set", {{ layer: "EditorialCard", path: "transform/position", value: [960, 545, 0] }});
-safeRun("prop.set", {{ layer: "EditorialCard", path: "transform/yRotation", value: -3.5 }});
+setYRot(comp, "EditorialCard", -3.2);
 safeRun("effect.apply", {{ layer: "EditorialCard", effect: "Drop Shadow" }});
 
 // Terracotta top rule bar on card
@@ -168,8 +161,8 @@ safeRun("layer.newSolid", {{
     color: "#B83A2D"
 }});
 safeRun("layer.setSwitch", {{ layers: ["TopRuleBar"], switch: "threeD", value: true }});
-safeRun("prop.set", {{ layer: "TopRuleBar", path: "transform/position", value: [960, 290, -8] }});
-safeRun("prop.set", {{ layer: "TopRuleBar", path: "transform/yRotation", value: -3.5 }});
+safeRun("prop.set", {{ layer: "TopRuleBar", path: "transform/position", value: [960, 290, -10] }});
+setYRot(comp, "TopRuleBar", -3.2);
 safeRun("prop.addKey", {{
     layer: "TopRuleBar",
     path: "transform/scale",
@@ -184,13 +177,13 @@ safeRun("prop.addKey", {{
 safeRun("layer.newSolid", {{
     name: "HighlighterBar",
     width: 470,
-    height: 114,
+    height: 112,
     color: "#E8B948"
 }});
 safeRun("layer.setSwitch", {{ layers: ["HighlighterBar"], switch: "threeD", value: true }});
 safeRun("layer.setBlendMode", {{ layers: ["HighlighterBar"], mode: "Multiply" }});
-safeRun("prop.set", {{ layer: "HighlighterBar", path: "transform/position", value: [825, 510, -14] }});
-safeRun("prop.set", {{ layer: "HighlighterBar", path: "transform/yRotation", value: -3.5 }});
+safeRun("prop.set", {{ layer: "HighlighterBar", path: "transform/position", value: [825, 510, -16] }});
+setYRot(comp, "HighlighterBar", -3.2);
 safeRun("prop.set", {{ layer: "HighlighterBar", path: "transform/opacity", value: 78 }});
 safeRun("prop.addKey", {{
     layer: "HighlighterBar",
@@ -211,13 +204,13 @@ safeRun("layer.newText", {{
     fill: "#B83A2D"
 }});
 safeRun("layer.setSwitch", {{ layers: ["EyebrowLabel"], switch: "threeD", value: true }});
-safeRun("prop.set", {{ layer: "EyebrowLabel", path: "transform/yRotation", value: -3.5 }});
+setYRot(comp, "EyebrowLabel", -3.2);
 safeRun("prop.addKey", {{
     layer: "EyebrowLabel",
     path: "transform/position",
     keys: [
-        {{ time: 0.25, value: [960, 385, -22] }},
-        {{ time: 0.85, value: [960, 355, -22] }}
+        {{ time: 0.25, value: [960, 385, -24] }},
+        {{ time: 0.85, value: [960, 355, -24] }}
     ],
     interpolation: "easyEase"
 }});
@@ -235,17 +228,17 @@ safeRun("layer.newText", {{
     name: "MainHeadline",
     text: "THE 400 MS STRIKE",
     font: chosenFont,
-    size: 108,
+    size: 106,
     fill: "#1C1917"
 }});
 safeRun("layer.setSwitch", {{ layers: ["MainHeadline"], switch: "threeD", value: true }});
-safeRun("prop.set", {{ layer: "MainHeadline", path: "transform/yRotation", value: -3.5 }});
+setYRot(comp, "MainHeadline", -3.2);
 safeRun("prop.addKey", {{
     layer: "MainHeadline",
     path: "transform/position",
     keys: [
-        {{ time: 0.45, value: [960, 565, -26] }},
-        {{ time: 1.15, value: [960, 515, -26] }}
+        {{ time: 0.45, value: [960, 565, -28] }},
+        {{ time: 1.15, value: [960, 515, -28] }}
     ],
     interpolation: "easyEase"
 }});
@@ -263,17 +256,17 @@ safeRun("layer.newText", {{
     name: "SubheadCopy",
     text: "Faster than a human blink. Headless EffectCraft cloud render.",
     font: chosenFont,
-    size: 36,
+    size: 34,
     fill: "#57534E"
 }});
 safeRun("layer.setSwitch", {{ layers: ["SubheadCopy"], switch: "threeD", value: true }});
-safeRun("prop.set", {{ layer: "SubheadCopy", path: "transform/yRotation", value: -3.5 }});
+setYRot(comp, "SubheadCopy", -3.2);
 safeRun("prop.addKey", {{
     layer: "SubheadCopy",
     path: "transform/position",
     keys: [
-        {{ time: 0.85, value: [960, 680, -22] }},
-        {{ time: 1.45, value: [960, 645, -22] }}
+        {{ time: 0.85, value: [960, 680, -24] }},
+        {{ time: 1.45, value: [960, 645, -24] }}
     ],
     interpolation: "easyEase"
 }});
@@ -288,32 +281,27 @@ safeRun("prop.addKey", {{
 }});
 
 // 5. Hand-drawn Chris Moran ink ellipse callout using native AE Shape + Trim Paths
-var comp = app.project.activeItem;
 if (comp && comp.layers) {{
-    try {{
-        var inkLayer = comp.layers.addShape();
-        inkLayer.name = "InkCalloutRing";
-        inkLayer.threeDLayer = true;
-        var contents = inkLayer.property("ADBE Root Vectors Group");
-        var grp = contents.addProperty("ADBE Vector Group");
-        grp.name = "CircleMarkup";
-        var grpContents = grp.property("ADBE Vectors Group");
-        var ellipse = grpContents.addProperty("ADBE Vector Shape - Ellipse");
-        ellipse.property("ADBE Vector Ellipse Size").setValue([520, 175]);
-        var stroke = grpContents.addProperty("ADBE Vector Graphic - Stroke");
-        stroke.property("ADBE Vector Stroke Color").setValue([0.72, 0.22, 0.17, 1.0]);
-        stroke.property("ADBE Vector Stroke Width").setValue(9);
-        var trim = grpContents.addProperty("ADBE Vector Filter - Trim");
-        var trimEnd = trim.property("ADBE Vector Trim End");
-        trimEnd.setValueAtTime(1.5, 0);
-        trimEnd.setValueAtTime(2.35, 100);
-        inkLayer.property("ADBE Transform Group").property("ADBE Position").setValue([825, 510, -45]);
-        inkLayer.property("ADBE Transform Group").property("ADBE Rotate Y").setValue(-3.5);
-        inkLayer.property("ADBE Transform Group").property("ADBE Rotate Z").setValue(-2.2);
-        writeLn("Created native Shape + Trim Paths InkCalloutRing");
-    }} catch (e) {{
-        writeLn("WARN native shape: " + e);
-    }}
+    var inkLayer = comp.layers.addShape();
+    inkLayer.name = "InkCalloutRing";
+    inkLayer.threeDLayer = true;
+    var contents = inkLayer.property("ADBE Root Vectors Group");
+    var grp = contents.addProperty("ADBE Vector Group");
+    grp.name = "CircleMarkup";
+    var grpContents = grp.property("ADBE Vectors Group");
+    var ellipse = grpContents.addProperty("ADBE Vector Shape - Ellipse");
+    ellipse.property("ADBE Vector Ellipse Size").setValue([510, 172]);
+    var stroke = grpContents.addProperty("ADBE Vector Graphic - Stroke");
+    stroke.property("ADBE Vector Stroke Color").setValue([0.72, 0.22, 0.17, 1.0]);
+    stroke.property("ADBE Vector Stroke Width").setValue(9);
+    var trim = grpContents.addProperty("ADBE Vector Filter - Trim");
+    var trimEnd = trim.property("ADBE Vector Trim End");
+    trimEnd.setValueAtTime(1.5, 0);
+    trimEnd.setValueAtTime(2.35, 100);
+    inkLayer.property("ADBE Transform Group").property("ADBE Position").setValue([825, 510, -45]);
+    inkLayer.property("ADBE Transform Group").property("ADBE Rotate Y").setValue(-3.2);
+    inkLayer.property("ADBE Transform Group").property("ADBE Rotate Z").setValue(-2.2);
+    writeLn("Created native Shape + Trim Paths InkCalloutRing");
 }}
 
 safeRun("effect.apply", {{ layer: "InkCalloutRing", effect: "Roughen Edges" }});
@@ -328,37 +316,21 @@ safeRun("prop.addKey", {{
     layer: "MainCamera",
     path: "transform/position",
     keys: [
-        {{ time: 0.0, value: [860, 565, -1720] }},
-        {{ time: 5.0, value: [1010, 525, -1380] }}
-    ],
-    interpolation: "easyEase"
-}});
-safeRun("prop.addKey", {{
-    layer: "MainCamera",
-    path: "transform/pointOfInterest",
-    keys: [
-        {{ time: 0.0, value: [960, 540, 0] }},
-        {{ time: 5.0, value: [935, 520, -20] }}
+        {{ time: 0.0, value: [890, 560, -1780] }},
+        {{ time: 5.0, value: [1010, 525, -1420] }}
     ],
     interpolation: "easyEase"
 }});
 
-// 7. Top paper-tooth Multiply bleed overlay
-var impMult = safeRun("footage.import", {{ path: paperMultPath }});
-if (!impMult) {{
-    impMult = safeRun("file.import", {{ path: paperMultPath }});
-}}
-if (impMult) {{
-    var mId = impMult.item || impMult.id || (impMult.items && impMult.items[0]);
-    if (mId) {{
-        var multLayer = safeRun("layer.addItem", {{ item: mId, name: "PaperMultiplyBleed" }});
-        if (!multLayer) {{
-            multLayer = safeRun("layer.newFootage", {{ item: mId, name: "PaperMultiplyBleed" }});
-        }}
-        if (multLayer) {{
-            safeRun("layer.setBlendMode", {{ layers: ["PaperMultiplyBleed"], mode: "Multiply" }});
-            safeRun("prop.set", {{ layer: "PaperMultiplyBleed", path: "transform/opacity", value: 45 }});
-        }}
+// 7. Top paper-tooth Multiply bleed overlay (using exact returned layer ID!)
+var impMult = safeRun("file.import", {{ path: paperMultPath }});
+if (impMult && impMult.items && impMult.items.length > 0) {{
+    var multLayer = safeRun("layer.addItem", {{ item: impMult.items[0] }});
+    if (multLayer && multLayer.layer) {{
+        var mId = multLayer.layer;
+        safeRun("layer.setBlendMode", {{ layers: [mId], mode: "Multiply" }});
+        safeRun("prop.set", {{ layer: mId, path: "transform/opacity", value: 42 }});
+        writeLn("Wired PaperMultiplyBleed layer id=" + mId + " (Multiply @ 42%)");
     }}
 }}
 
@@ -389,7 +361,7 @@ app.endUndoGroup();
         print("=== JSX STDERR ===", flush=True)
         print(script_proc.stderr.strip(), flush=True)
 
-    # Wire Posterize Time=12fps and Roughen Edges boil expression using CLI `props` + `set`
+    # Wire Posterize Time=12fps and Roughen Edges boil expression cleanly
     props_proc = subprocess.run(
         ["effectcraft-cli", "props", comp_name, "InkCalloutRing", "--flat", "--project", str(ecproj_path), "--json"],
         capture_output=True,
@@ -402,13 +374,13 @@ app.endUndoGroup();
                 ppath = str(p.get("path", ""))
                 low = ppath.lower()
                 if "effects/" in ppath:
-                    if "framerate" in low or "frame_rate" in low or "frame rate" in low:
+                    if low.endswith("/framerate") or low.endswith("/frame_rate") or low.endswith("/frame rate"):
                         subprocess.run(
                             ["effectcraft-cli", "set", comp_name, "InkCalloutRing", ppath, "12", "--project", str(ecproj_path), "--save"],
                             check=False,
                         )
                         print(f"Set {ppath} = 12", flush=True)
-                    elif "evolution" in low:
+                    elif low.endswith("/evolution"):
                         subprocess.run(
                             ["effectcraft-cli", "set", comp_name, "InkCalloutRing", ppath, "0", "--expression", "Math.floor(time*12)*37", "--project", str(ecproj_path), "--save"],
                             check=False,
