@@ -52,7 +52,7 @@ def download_drive_assets() -> dict[str, Path]:
     if not token_raw:
         raise RuntimeError("DRIVE_TOKEN_JSON env var is empty; cannot fetch private cutouts.")
 
-    tok = json.loads(token_raw)
+    tok = json.loads(token_raw.lstrip(chr(0xfeff)))
     access_token = tok.get("token") or tok.get("access_token") or ""
     if tok.get("refresh_token") and tok.get("client_id") and tok.get("client_secret"):
         body = urllib.parse.urlencode(
