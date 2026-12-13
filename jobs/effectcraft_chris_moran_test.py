@@ -284,7 +284,7 @@ def main() -> None:
                     "height": 1080,
                     "frameRate": 60,
                     "duration": 5.0,
-                    "backgroundColor": "#EFE7D6",
+                    "background": "#EFE7D6",
                 },
             },
         )
