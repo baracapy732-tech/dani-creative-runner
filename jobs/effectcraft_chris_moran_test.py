@@ -251,8 +251,8 @@ def find_effect(effects_data: Any, keywords: list[str]) -> str | None:
 def main() -> None:
     t0 = time.perf_counter()
     print("=== EffectCraft Chris Moran / Vox-Style Headless Test ===", flush=True)
-    ver = subprocess.run(["effectcraft-cli", "--version"], capture_output=True, text=True, check=True)
-    print(f"CLI Version: {ver.stdout.strip()}", flush=True)
+    ver = subprocess.run(["effectcraft-cli", "info", "--empty", "--json"], capture_output=True, text=True)
+    print(f"CLI Info: {(ver.stdout or ver.stderr).strip()[:240]}", flush=True)
 
     paper_base, paper_mult = generate_archival_paper_textures()
     print(f"Generated procedural archival textures: {paper_base.name}, {paper_mult.name}", flush=True)

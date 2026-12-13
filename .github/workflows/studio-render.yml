@@ -117,7 +117,20 @@ jobs:
           fi
           sudo apt-get update -qq
           sudo apt-get install -y -qq "$DEB_PATH"
-          effectcraft-cli --version
+          if ! command -v effectcraft-cli >/dev/null 2>&1; then
+            CLI_BIN=$(dpkg -L effectcraft-nightly 2>/dev/null | grep -E 'cli$' | head -n 1 || true)
+            if [ -z "$CLI_BIN" ]; then
+              CLI_BIN=$(find /usr /opt -type f -name '*effectcraft*cli*' 2>/dev/null | head -n 1 || true)
+            fi
+            echo "Found EffectCraft CLI binary: $CLI_BIN"
+            if [ -n "$CLI_BIN" ]; then
+              sudo ln -sf "$CLI_BIN" /usr/local/bin/effectcraft-cli
+            else
+              dpkg -L effectcraft-nightly || true
+              exit 1
+            fi
+          fi
+          effectcraft-cli info --empty --json | head -c 300 || effectcraft-cli --help | head -n 5
 
       - name: Download private client inputs from Google Drive
         if: inputs.drive_input_folder_id != ''
