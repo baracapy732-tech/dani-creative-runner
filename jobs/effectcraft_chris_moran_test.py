@@ -80,7 +80,7 @@ def generate_archival_paper_textures() -> tuple[Path, Path]:
 
 def main() -> None:
     t0 = time.perf_counter()
-    print("=== EffectCraft Chris Moran / Vox-Style Headless Test v2 ===", flush=True)
+    print("=== EffectCraft Chris Moran / Vox-Style Headless Test v3 ===", flush=True)
 
     paper_base, paper_mult = generate_archival_paper_textures()
     print(f"Generated procedural archival textures: {paper_base.name}, {paper_mult.name}", flush=True)
@@ -89,7 +89,7 @@ def main() -> None:
     chosen_font = "DejaVu Serif"
 
     jsx_code = f"""
-app.beginUndoGroup("Build Chris Moran Test");
+app.beginUndoGroup("Build Chris Moran Test v3");
 
 var compName = {json.dumps(comp_name)};
 var chosenFont = {json.dumps(chosen_font)};
@@ -105,14 +105,22 @@ function safeRun(cmd, params) {{
     }}
 }}
 
+function keyProp(comp, layerName, matchName, keys) {{
+    var lyr = comp.layer(layerName);
+    if (!lyr) {{
+        writeLn("WARN keyProp missing layer: " + layerName);
+        return;
+    }}
+    var p = lyr.property("ADBE Transform Group").property(matchName);
+    for (var i = 0; i < keys.length; i++) {{
+        p.setValueAtTime(keys[i][0], keys[i][1]);
+    }}
+}}
+
 function setYRot(comp, layerName, deg) {{
-    try {{
-        var lyr = comp.layer(layerName);
-        if (lyr) {{
-            lyr.property("ADBE Transform Group").property("ADBE Rotate Y").setValue(deg);
-        }}
-    }} catch (e) {{
-        writeLn("WARN setYRot " + layerName + ": " + e);
+    var lyr = comp.layer(layerName);
+    if (lyr) {{
+        lyr.property("ADBE Transform Group").property("ADBE Rotate Y").setValue(deg);
     }}
 }}
 
@@ -128,15 +136,15 @@ var cRes = app.run("comp.new", {{
 writeLn("Created comp: " + JSON.stringify(cRes));
 var comp = app.project.activeItem;
 
-// 1. Warm archival paper base (imported PNG, positioned back at Z=+140 for parallax)
+// 1. Warm archival paper base (imported PNG, positioned back at Z=+160 for parallax)
 var impBase = safeRun("file.import", {{ path: paperBasePath }});
 if (impBase && impBase.items && impBase.items.length > 0) {{
     var bgFoot = safeRun("layer.addItem", {{ item: impBase.items[0] }});
     if (bgFoot && bgFoot.layer) {{
         var bgId = bgFoot.layer;
         safeRun("layer.setSwitch", {{ layers: [bgId], switch: "threeD", value: true }});
-        safeRun("prop.set", {{ layer: bgId, path: "transform/position", value: [960, 540, 140] }});
-        safeRun("prop.set", {{ layer: bgId, path: "transform/scale", value: [130, 130, 100] }});
+        safeRun("prop.set", {{ layer: bgId, path: "transform/position", value: [960, 540, 160] }});
+        safeRun("prop.set", {{ layer: bgId, path: "transform/scale", value: [135, 135, 100] }});
         writeLn("Wired PaperTextureBase layer id=" + bgId);
     }}
 }}
@@ -144,34 +152,29 @@ if (impBase && impBase.items && impBase.items.length > 0) {{
 // 2. Editorial archival card plate (3D at Z=0, crisp ivory card with soft drop shadow)
 safeRun("layer.newSolid", {{
     name: "EditorialCard",
-    width: 1380,
-    height: 680,
+    width: 1420,
+    height: 700,
     color: "#F9F4E8"
 }});
 safeRun("layer.setSwitch", {{ layers: ["EditorialCard"], switch: "threeD", value: true }});
-safeRun("prop.set", {{ layer: "EditorialCard", path: "transform/position", value: [960, 545, 0] }});
+safeRun("prop.set", {{ layer: "EditorialCard", path: "transform/position", value: [960, 540, 0] }});
 setYRot(comp, "EditorialCard", -3.2);
 safeRun("effect.apply", {{ layer: "EditorialCard", effect: "Drop Shadow" }});
 
-// Terracotta top rule bar on card
+// Terracotta top rule bar on card (wipes in horizontally)
 safeRun("layer.newSolid", {{
     name: "TopRuleBar",
-    width: 1180,
+    width: 1200,
     height: 7,
     color: "#B83A2D"
 }});
 safeRun("layer.setSwitch", {{ layers: ["TopRuleBar"], switch: "threeD", value: true }});
 safeRun("prop.set", {{ layer: "TopRuleBar", path: "transform/position", value: [960, 290, -10] }});
 setYRot(comp, "TopRuleBar", -3.2);
-safeRun("prop.addKey", {{
-    layer: "TopRuleBar",
-    path: "transform/scale",
-    keys: [
-        {{ time: 0.15, value: [0, 100, 100] }},
-        {{ time: 0.85, value: [100, 100, 100] }}
-    ],
-    interpolation: "easyEase"
-}});
+keyProp(comp, "TopRuleBar", "ADBE Scale", [
+    [0.10, [0, 100, 100]],
+    [0.80, [100, 100, 100]]
+]);
 
 // 3. Highlighter marker bar behind "400 MS" with Multiply blend
 safeRun("layer.newSolid", {{
@@ -182,20 +185,15 @@ safeRun("layer.newSolid", {{
 }});
 safeRun("layer.setSwitch", {{ layers: ["HighlighterBar"], switch: "threeD", value: true }});
 safeRun("layer.setBlendMode", {{ layers: ["HighlighterBar"], mode: "Multiply" }});
-safeRun("prop.set", {{ layer: "HighlighterBar", path: "transform/position", value: [825, 510, -16] }});
+safeRun("prop.set", {{ layer: "HighlighterBar", path: "transform/position", value: [825, 518, -16] }});
 setYRot(comp, "HighlighterBar", -3.2);
 safeRun("prop.set", {{ layer: "HighlighterBar", path: "transform/opacity", value: 78 }});
-safeRun("prop.addKey", {{
-    layer: "HighlighterBar",
-    path: "transform/scale",
-    keys: [
-        {{ time: 0.9, value: [0, 100, 100] }},
-        {{ time: 1.55, value: [100, 100, 100] }}
-    ],
-    interpolation: "easyEase"
-}});
+keyProp(comp, "HighlighterBar", "ADBE Scale", [
+    [0.95, [0, 100, 100]],
+    [1.60, [100, 100, 100]]
+]);
 
-// 4. Typography stack (Eyebrow, Main Headline, Subhead)
+// 4. Typography stack (clean vertical hierarchy: Y=380 eyebrow, Y=555 headline, Y=675 subhead)
 safeRun("layer.newText", {{
     name: "EyebrowLabel",
     text: "FIELD NOTE 01  /  VENOM KINEMATICS",
@@ -205,24 +203,14 @@ safeRun("layer.newText", {{
 }});
 safeRun("layer.setSwitch", {{ layers: ["EyebrowLabel"], switch: "threeD", value: true }});
 setYRot(comp, "EyebrowLabel", -3.2);
-safeRun("prop.addKey", {{
-    layer: "EyebrowLabel",
-    path: "transform/position",
-    keys: [
-        {{ time: 0.25, value: [960, 385, -24] }},
-        {{ time: 0.85, value: [960, 355, -24] }}
-    ],
-    interpolation: "easyEase"
-}});
-safeRun("prop.addKey", {{
-    layer: "EyebrowLabel",
-    path: "transform/opacity",
-    keys: [
-        {{ time: 0.25, value: 0 }},
-        {{ time: 0.75, value: 100 }}
-    ],
-    interpolation: "easyEase"
-}});
+keyProp(comp, "EyebrowLabel", "ADBE Position", [
+    [0.20, [960, 405, -24]],
+    [0.80, [960, 380, -24]]
+]);
+keyProp(comp, "EyebrowLabel", "ADBE Opacity", [
+    [0.20, 0],
+    [0.70, 100]
+]);
 
 safeRun("layer.newText", {{
     name: "MainHeadline",
@@ -233,24 +221,14 @@ safeRun("layer.newText", {{
 }});
 safeRun("layer.setSwitch", {{ layers: ["MainHeadline"], switch: "threeD", value: true }});
 setYRot(comp, "MainHeadline", -3.2);
-safeRun("prop.addKey", {{
-    layer: "MainHeadline",
-    path: "transform/position",
-    keys: [
-        {{ time: 0.45, value: [960, 565, -28] }},
-        {{ time: 1.15, value: [960, 515, -28] }}
-    ],
-    interpolation: "easyEase"
-}});
-safeRun("prop.addKey", {{
-    layer: "MainHeadline",
-    path: "transform/opacity",
-    keys: [
-        {{ time: 0.45, value: 0 }},
-        {{ time: 0.95, value: 100 }}
-    ],
-    interpolation: "easyEase"
-}});
+keyProp(comp, "MainHeadline", "ADBE Position", [
+    [0.45, [960, 595, -28]],
+    [1.10, [960, 555, -28]]
+]);
+keyProp(comp, "MainHeadline", "ADBE Opacity", [
+    [0.45, 0],
+    [0.95, 100]
+]);
 
 safeRun("layer.newText", {{
     name: "SubheadCopy",
@@ -261,24 +239,14 @@ safeRun("layer.newText", {{
 }});
 safeRun("layer.setSwitch", {{ layers: ["SubheadCopy"], switch: "threeD", value: true }});
 setYRot(comp, "SubheadCopy", -3.2);
-safeRun("prop.addKey", {{
-    layer: "SubheadCopy",
-    path: "transform/position",
-    keys: [
-        {{ time: 0.85, value: [960, 680, -24] }},
-        {{ time: 1.45, value: [960, 645, -24] }}
-    ],
-    interpolation: "easyEase"
-}});
-safeRun("prop.addKey", {{
-    layer: "SubheadCopy",
-    path: "transform/opacity",
-    keys: [
-        {{ time: 0.85, value: 0 }},
-        {{ time: 1.35, value: 100 }}
-    ],
-    interpolation: "easyEase"
-}});
+keyProp(comp, "SubheadCopy", "ADBE Position", [
+    [0.85, [960, 710, -24]],
+    [1.45, [960, 678, -24]]
+]);
+keyProp(comp, "SubheadCopy", "ADBE Opacity", [
+    [0.85, 0],
+    [1.35, 100]
+]);
 
 // 5. Hand-drawn Chris Moran ink ellipse callout using native AE Shape + Trim Paths
 if (comp && comp.layers) {{
@@ -290,15 +258,15 @@ if (comp && comp.layers) {{
     grp.name = "CircleMarkup";
     var grpContents = grp.property("ADBE Vectors Group");
     var ellipse = grpContents.addProperty("ADBE Vector Shape - Ellipse");
-    ellipse.property("ADBE Vector Ellipse Size").setValue([510, 172]);
+    ellipse.property("ADBE Vector Ellipse Size").setValue([510, 175]);
     var stroke = grpContents.addProperty("ADBE Vector Graphic - Stroke");
     stroke.property("ADBE Vector Stroke Color").setValue([0.72, 0.22, 0.17, 1.0]);
     stroke.property("ADBE Vector Stroke Width").setValue(9);
     var trim = grpContents.addProperty("ADBE Vector Filter - Trim");
     var trimEnd = trim.property("ADBE Vector Trim End");
-    trimEnd.setValueAtTime(1.5, 0);
-    trimEnd.setValueAtTime(2.35, 100);
-    inkLayer.property("ADBE Transform Group").property("ADBE Position").setValue([825, 510, -45]);
+    trimEnd.setValueAtTime(1.55, 0);
+    trimEnd.setValueAtTime(2.40, 100);
+    inkLayer.property("ADBE Transform Group").property("ADBE Position").setValue([825, 518, -46]);
     inkLayer.property("ADBE Transform Group").property("ADBE Rotate Y").setValue(-3.2);
     inkLayer.property("ADBE Transform Group").property("ADBE Rotate Z").setValue(-2.2);
     writeLn("Created native Shape + Trim Paths InkCalloutRing");
@@ -312,17 +280,12 @@ var cam = safeRun("layer.newCamera", {{ name: "MainCamera", preset: "50mm" }});
 if (!cam) {{
     cam = safeRun("layer.newCamera", {{ name: "MainCamera" }});
 }}
-safeRun("prop.addKey", {{
-    layer: "MainCamera",
-    path: "transform/position",
-    keys: [
-        {{ time: 0.0, value: [890, 560, -1780] }},
-        {{ time: 5.0, value: [1010, 525, -1420] }}
-    ],
-    interpolation: "easyEase"
-}});
+keyProp(comp, "MainCamera", "ADBE Position", [
+    [0.0, [880, 560, -1820]],
+    [5.0, [1015, 520, -1420]]
+]);
 
-// 7. Top paper-tooth Multiply bleed overlay (using exact returned layer ID!)
+// 7. Top paper-tooth Multiply bleed overlay
 var impMult = safeRun("file.import", {{ path: paperMultPath }});
 if (impMult && impMult.items && impMult.items.length > 0) {{
     var multLayer = safeRun("layer.addItem", {{ item: impMult.items[0] }});
@@ -357,9 +320,6 @@ app.endUndoGroup();
     )
     print("=== JSX STDOUT ===", flush=True)
     print(script_proc.stdout.strip(), flush=True)
-    if script_proc.stderr.strip():
-        print("=== JSX STDERR ===", flush=True)
-        print(script_proc.stderr.strip(), flush=True)
 
     # Wire Posterize Time=12fps and Roughen Edges boil expression cleanly
     props_proc = subprocess.run(
