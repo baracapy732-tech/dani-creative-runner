@@ -3,7 +3,7 @@
 EffectCraft Headless Cloud Render: Snake Venom Scene 2 Chris Moran Proof Shot (6.0s, 1080p60).
 
 Features:
-- Private Drive download of transparent snake cutouts (russells_viper.png, black_mamba.png)
+- Private Drive download of transparent snake cutouts via stdlib urllib + DRIVE_TOKEN_JSON
 - Authentic Google Fonts installed locally (Anton, EB Garamond Italic, DM Sans)
 - Multi-plane 3D Z-space composition (no boxy cards):
   * Warm archival parchment backdrop (Z=+320) + monumental watermark "WEAPONS" (Z=+260)
@@ -15,13 +15,13 @@ Features:
 
 from __future__ import annotations
 
-import io
 import json
 import math
 import os
 import random
 import subprocess
 import time
+import urllib.parse
 import urllib.request
 from pathlib import Path
 
@@ -47,27 +47,37 @@ GOOGLE_FONTS = {
 
 
 def download_drive_assets() -> dict[str, Path]:
-    """Download private cutout PNGs directly from Google Drive using DRIVE_TOKEN_JSON."""
-    from google.oauth2.credentials import Credentials
-    from googleapiclient.discovery import build
-    from googleapiclient.http import MediaIoBaseDownload
-
+    """Download private cutout PNGs directly from Google Drive using stdlib urllib."""
     token_raw = os.environ.get("DRIVE_TOKEN_JSON", "").strip()
     if not token_raw:
         raise RuntimeError("DRIVE_TOKEN_JSON env var is empty; cannot fetch private cutouts.")
 
-    creds = Credentials.from_authorized_user_info(json.loads(token_raw))
-    service = build("drive", "v3", credentials=creds, cache_discovery=False)
+    tok = json.loads(token_raw)
+    access_token = tok.get("token") or tok.get("access_token") or ""
+    if tok.get("refresh_token") and tok.get("client_id") and tok.get("client_secret"):
+        body = urllib.parse.urlencode(
+            {
+                "client_id": tok["client_id"],
+                "client_secret": tok["client_secret"],
+                "refresh_token": tok["refresh_token"],
+                "grant_type": "refresh_token",
+            }
+        ).encode("utf-8")
+        req = urllib.request.Request(
+            tok.get("token_uri", "https://oauth2.googleapis.com/token"),
+            data=body,
+            headers={"Content-Type": "application/x-www-form-urlencoded"},
+        )
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            access_token = json.loads(resp.read().decode("utf-8"))["access_token"]
 
     paths: dict[str, Path] = {}
     for fname, file_id in DRIVE_ASSETS.items():
         dest = ASSETS_DIR / fname
-        request = service.files().get_media(fileId=file_id)
-        with io.FileIO(dest, "wb") as fh:
-            downloader = MediaIoBaseDownload(fh, request)
-            done = False
-            while not done:
-                _, done = downloader.next_chunk()
+        url = f"https://www.googleapis.com/drive/v3/files/{file_id}?alt=media"
+        req = urllib.request.Request(url, headers={"Authorization": f"Bearer {access_token}"})
+        with urllib.request.urlopen(req, timeout=60) as resp:
+            dest.write_bytes(resp.read())
         im = Image.open(dest)
         print(f"Downloaded {fname} ({im.size[0]}x{im.size[1]}, mode={im.mode})", flush=True)
         paths[fname] = dest
@@ -93,7 +103,6 @@ def generate_archival_paper_textures() -> tuple[Path, Path]:
     w, h = 1920, 1080
     rng = random.Random(77)
 
-    # Warm archival parchment paper (#E9E2D2) with organic fibers & soft corner vignette
     base_path = ASSETS_DIR / "archival_paper_bg.png"
     gw, gh = 640, 360
     grain = Image.new("RGB", (gw, gh))
@@ -122,7 +131,6 @@ def generate_archival_paper_textures() -> tuple[Path, Path]:
         draw.line([(fx, fy), (fx2, fy2)], fill=(c, c - 7, c - 18), width=1)
     base.save(base_path)
 
-    # Top Multiply paper grain + warm lens vignette
     mult_path = ASSETS_DIR / "paper_vignette_multiply.png"
     mult = Image.new("RGB", (gw, gh))
     mpx = mult.load()
