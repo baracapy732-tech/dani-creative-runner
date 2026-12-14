@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html
+  lang="en"
+  data-composition-variables='[
+    {"id":"brand","type":"string","label":"Brand","default":"DaniCreative.Co"},
+    {"id":"headline","type":"string","label":"Headline","default":"Promo Videos Built for Kota Kinabalu."},
+    {"id":"cta","type":"string","label":"CTA","default":"DM @danicreative.co"}
+  ]'
+>
+  <head>
+    <meta charset="UTF-8" />
+    <title>DaniCreative.Co 10s Cloud Smoke Test</title>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
+    <style>
+      * { box-sizing: border-box; margin: 0; padding: 0; }
+      html, body { width: 1920px; height: 1080px; overflow: hidden; background: #0a0c10; }
+      #root { position: relative; width: 1920px; height: 1080px; overflow: hidden; }
+    </style>
+  </head>
+  <body>
+    <div
+      id="root"
+      data-composition-id="main"
+      data-start="0"
+      data-duration="10"
+      data-width="1920"
+      data-height="1080"
+    >
+      <div
+        id="promo"
+        data-composition-id="promo"
+        data-composition-src="compositions/promo.html"
+        data-start="0"
+        data-duration="10"
+        data-track-index="1"
+        data-track-kind="graphics"
+        data-width="1920"
+        data-height="1080"
+      ></div>
+    </div>
+    <script>
+      window.__timelines = window.__timelines || {};
+      window.__timelines["main"] = gsap.timeline({ paused: true });
+    </script>
+  </body>
+</html>

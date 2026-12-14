@@ -1,0 +1,160 @@
+name: DaniCreative Cloud Render (HyperFrames + FFmpeg)
+
+on:
+  workflow_dispatch:
+    inputs:
+      job_dir:
+        description: "Job folder inside repo containing index.html (e.g. danicreative_jobs/smoke_test_10s)"
+        required: true
+        default: "danicreative_jobs/smoke_test_10s"
+        type: string
+      output_name:
+        description: "Base filename for exported MP4s (without extension)"
+        required: false
+        default: "danicreative_promo"
+        type: string
+      aspect_ratios:
+        description: "Comma-separated ratios to export: 16:9,1:1,9:16"
+        required: false
+        default: "16:9,1:1,9:16"
+        type: string
+      watermark_text:
+        description: "Optional QC review watermark text (leave empty for clean master)"
+        required: false
+        default: ""
+        type: string
+      drive_folder_id:
+        description: "Optional private Google Drive folder ID for output upload"
+        required: false
+        default: ""
+        type: string
+      upload_artifact:
+        description: "Upload 1-day GitHub Actions artifact (keep false if using private Drive)"
+        required: false
+        default: true
+        type: boolean
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout runner repo
+        uses: actions/checkout@v4
+
+      - name: Setup Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install FFmpeg and fonts
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg fonts-dejavu-core fonts-liberation
+
+      - name: Cache HyperFrames npm packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.npm
+          key: hyperframes-npm-${{ runner.os }}-v1
+
+      - name: Validate and Render Master with HyperFrames
+        env:
+          JOB_DIR: ${{ inputs.job_dir }}
+          OUTPUT_NAME: ${{ inputs.output_name }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$PWD/render_out"
+          MASTER_MP4="$PWD/render_out/${OUTPUT_NAME}_master.mp4"
+
+          if [ ! -f "$JOB_DIR/index.html" ]; then
+            echo "ERROR: Missing $JOB_DIR/index.html"
+            exit 1
+          fi
+
+          cd "$JOB_DIR"
+          npx --yes hyperframes@latest check --json || true
+          npx --yes hyperframes@latest render --output "$MASTER_MP4"
+
+          if [ ! -s "$MASTER_MP4" ]; then
+            echo "ERROR: Master MP4 was not created at $MASTER_MP4"
+            exit 1
+          fi
+
+      - name: Export Multi-Ratio Deliverables with FFmpeg
+        env:
+          OUTPUT_NAME: ${{ inputs.output_name }}
+          ASPECT_RATIOS: ${{ inputs.aspect_ratios }}
+          WATERMARK_TEXT: ${{ inputs.watermark_text }}
+        run: |
+          set -euo pipefail
+          OUT_DIR="$PWD/render_out"
+          MASTER="$OUT_DIR/${OUTPUT_NAME}_master.mp4"
+          mkdir -p "$OUT_DIR/deliverables"
+
+          # Optional watermark drawtext filter
+          WM_FILTER=""
+          if [ -n "$WATERMARK_TEXT" ]; then
+            SAFE_WM=$(printf '%s' "$WATERMARK_TEXT" | sed "s/'/\\\\'/g; s/:/\\\\:/g")
+            WM_FILTER=",drawtext=fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf:text='${SAFE_WM}':fontcolor=white@0.35:fontsize=42:x=(w-text_w)/2:y=(h-text_h)/2"
+          fi
+
+          IFS=',' read -ra RATIOS <<< "$ASPECT_RATIOS"
+          for raw in "${RATIOS[@]}"; do
+            ratio=$(echo "$raw" | xargs)
+            case "$ratio" in
+              "16:9")
+                TARGET="$OUT_DIR/deliverables/${OUTPUT_NAME}_16x9.mp4"
+                ffmpeg -y -i "$MASTER" \
+                  -vf "scale=1920:1080:force_original_aspect_ratio=decrease,pad=1920:1080:(ow-iw)/2:(oh-ih)/2:black${WM_FILTER}" \
+                  -c:v libx264 -preset medium -crf 18 -pix_fmt yuv420p -c:a aac -b:a 192k -movflags +faststart \
+                  "$TARGET"
+                ;;
+              "1:1")
+                TARGET="$OUT_DIR/deliverables/${OUTPUT_NAME}_1x1.mp4"
+                ffmpeg -y -i "$MASTER" \
+                  -filter_complex "[0:v]scale=1080:1080:force_original_aspect_ratio=increase,crop=1080:1080,boxblur=20:5[bg];[0:v]scale=1080:1080:force_original_aspect_ratio=decrease[fg];[bg][fg]overlay=(W-w)/2:(H-h)/2${WM_FILTER}[v]" \
+                  -map "[v]" -map "0:a?" \
+                  -c:v libx264 -preset medium -crf 18 -pix_fmt yuv420p -c:a aac -b:a 192k -movflags +faststart \
+                  "$TARGET"
+                ;;
+              "9:16")
+                TARGET="$OUT_DIR/deliverables/${OUTPUT_NAME}_9x16.mp4"
+                ffmpeg -y -i "$MASTER" \
+                  -filter_complex "[0:v]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,boxblur=25:6[bg];[0:v]scale=1080:1920:force_original_aspect_ratio=decrease[fg];[bg][fg]overlay=(W-w)/2:(H-h)/2${WM_FILTER}[v]" \
+                  -map "[v]" -map "0:a?" \
+                  -c:v libx264 -preset medium -crf 18 -pix_fmt yuv420p -c:a aac -b:a 192k -movflags +faststart \
+                  "$TARGET"
+                ;;
+              *)
+                echo "Skipping unknown aspect ratio: $ratio"
+                ;;
+            esac
+          done
+
+          echo "=== QC FFPROBE SUMMARY ==="
+          for f in "$OUT_DIR/deliverables"/*.mp4; do
+            echo "--- $(basename "$f") ---"
+            ffprobe -v error -select_streams v:0 -show_entries stream=width,height,r_frame_rate,codec_name -show_entries format=duration,size -of default=noprint_wrappers=1 "$f"
+          done
+
+      - name: Upload to private Google Drive (optional)
+        if: inputs.drive_folder_id != ''
+        env:
+          DRIVE_TOKEN_JSON: ${{ secrets.DRIVE_TOKEN_JSON }}
+          DRIVE_FOLDER_ID: ${{ inputs.drive_folder_id }}
+        run: |
+          trap 'rm -f /tmp/drive_token.json' EXIT
+          printf '%s' "$DRIVE_TOKEN_JSON" > /tmp/drive_token.json
+          for f in "$PWD/render_out/deliverables"/*.mp4; do
+            python3 tools/drive_uploader.py upload --token /tmp/drive_token.json --file "$f" --folder-id "$DRIVE_FOLDER_ID"
+          done
+
+      - name: Upload 1-day artifact (opt-in)
+        if: inputs.upload_artifact == true
+        uses: actions/upload-artifact@v4
+        with:
+          name: danicreative-render-output
+          path: render_out/deliverables/*.mp4
+          retention-days: 1
