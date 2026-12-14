@@ -5,6 +5,12 @@ Polls Departments/Studio/_RENDER_QUEUE/ for *_bundle*.zip jobs, claims an atomic
 .lock file, renders via EffectCraft headless CLI (Linux CPU, nice -n 5, NO --gpu),
 packs final MP4 + full-res q=95 JPG keyframes into <job>_outputs.zip (< 9.8 MB),
 uploads to _RENDER_OUT/, and moves the completed bundle to _RENDER_DONE/.
+
+Optimizations:
+- --check-only uses Python stdlib only (zero pip install on empty 5-min polls).
+- Auto-scales EFFECTCRAFT_CPU_INFLIGHT up to 4 on 4-vCPU GitHub Runners.
+- Uses instant ZIP_STORED packaging (no wasted DEFLATE CPU on MP4/JPG) and
+  pre-checks size before zipping with fast -preset fast preview fallback.
 """
 from __future__ import annotations
 
@@ -15,8 +21,9 @@ import shutil
 import subprocess
 import sys
 import tempfile
-import time
 import traceback
+import urllib.parse
+import urllib.request
 import zipfile
 from datetime import datetime, timezone
 from pathlib import Path
@@ -25,9 +32,6 @@ from typing import Any, Dict, List, Optional
 CA_BUNDLE_PATH = "/etc/ssl/certs/ca-certificates.crt"
 if not os.environ.get("REQUESTS_CA_BUNDLE", "").strip() and os.path.exists(CA_BUNDLE_PATH):
     os.environ["REQUESTS_CA_BUNDLE"] = CA_BUNDLE_PATH
-
-import requests
-from PIL import Image
 
 USER_AGENT = (
     "Mozilla/5.0 (compatible; Google-Agent; "
@@ -53,25 +57,49 @@ def load_token_dict(token_path: Optional[str]) -> Dict[str, Any]:
         return json.load(fh)
 
 
-def build_session(creds: Dict[str, Any]) -> requests.Session:
-    s = requests.Session()
-    s.headers.update({"User-Agent": USER_AGENT})
+def refresh_access_token_stdlib(creds: Dict[str, Any]) -> str:
     block = creds.get("installed") or creds.get("web") or creds
-    payload = {
+    payload = urllib.parse.urlencode({
         "client_id": creds.get("client_id") or block.get("client_id"),
         "client_secret": creds.get("client_secret") or block.get("client_secret"),
         "refresh_token": creds.get("refresh_token"),
         "grant_type": "refresh_token",
-    }
+    }).encode("utf-8")
     token_uri = creds.get("token_uri") or block.get("token_uri") or "https://oauth2.googleapis.com/token"
-    resp = s.post(token_uri, data=payload, timeout=30)
-    resp.raise_for_status()
-    access_token = resp.json()["access_token"]
+    req = urllib.request.Request(
+        token_uri,
+        data=payload,
+        headers={"Content-Type": "application/x-www-form-urlencoded", "User-Agent": USER_AGENT},
+    )
+    with urllib.request.urlopen(req, timeout=30) as resp:
+        return json.loads(resp.read().decode("utf-8"))["access_token"]
+
+
+def list_folder_stdlib(access_token: str, folder_id: str) -> List[Dict[str, Any]]:
+    qs = urllib.parse.urlencode({
+        "q": f"'{folder_id}' in parents and trashed = false",
+        "fields": "files(id,name,mimeType,size,modifiedTime)",
+        "pageSize": 100,
+    })
+    req = urllib.request.Request(
+        f"{DRIVE_API}/files?{qs}",
+        headers={"Authorization": f"Bearer {access_token}", "User-Agent": USER_AGENT},
+    )
+    with urllib.request.urlopen(req, timeout=30) as resp:
+        return json.loads(resp.read().decode("utf-8")).get("files", [])
+
+
+def build_session(creds: Dict[str, Any]):
+    import requests  # lazy import so --check-only requires zero third-party packages
+
+    s = requests.Session()
+    s.headers.update({"User-Agent": USER_AGENT})
+    access_token = refresh_access_token_stdlib(creds)
     s.headers["Authorization"] = f"Bearer {access_token}"
     return s
 
 
-def list_folder(session: requests.Session, folder_id: str) -> List[Dict[str, Any]]:
+def list_folder(session, folder_id: str) -> List[Dict[str, Any]]:
     params = {
         "q": f"'{folder_id}' in parents and trashed = false",
         "fields": "files(id,name,mimeType,size,modifiedTime)",
@@ -82,7 +110,7 @@ def list_folder(session: requests.Session, folder_id: str) -> List[Dict[str, Any
     return resp.json().get("files", [])
 
 
-def download_file(session: requests.Session, file_id: str, dest: Path) -> None:
+def download_file(session, file_id: str, dest: Path) -> None:
     dest.parent.mkdir(parents=True, exist_ok=True)
     with session.get(f"{DRIVE_API}/files/{file_id}", params={"alt": "media"}, stream=True, timeout=180) as r:
         r.raise_for_status()
@@ -92,7 +120,7 @@ def download_file(session: requests.Session, file_id: str, dest: Path) -> None:
                     fh.write(chunk)
 
 
-def upload_bytes(session: requests.Session, folder_id: str, name: str, data: bytes, mime_type: str) -> str:
+def upload_bytes(session, folder_id: str, name: str, data: bytes, mime_type: str) -> str:
     meta = json.dumps({"name": name, "parents": [folder_id]}).encode("utf-8")
     boundary = "===dani_creative_queue_boundary==="
     body = (
@@ -112,7 +140,7 @@ def upload_bytes(session: requests.Session, folder_id: str, name: str, data: byt
     return resp.json()["id"]
 
 
-def move_file(session: requests.Session, file_id: str, from_folder: str, to_folder: str) -> None:
+def move_file(session, file_id: str, from_folder: str, to_folder: str) -> None:
     resp = session.patch(
         f"{DRIVE_API}/files/{file_id}",
         params={"addParents": to_folder, "removeParents": from_folder, "fields": "id,parents"},
@@ -121,7 +149,7 @@ def move_file(session: requests.Session, file_id: str, from_folder: str, to_fold
     resp.raise_for_status()
 
 
-def delete_file(session: requests.Session, file_id: str) -> None:
+def delete_file(session, file_id: str) -> None:
     session.delete(f"{DRIVE_API}/files/{file_id}", timeout=30)
 
 
@@ -137,9 +165,7 @@ def is_lock_fresh(lock_item: Dict[str, Any]) -> bool:
         return False
 
 
-def find_pending_jobs(session: requests.Session) -> List[Dict[str, Any]]:
-    q_files = list_folder(session, QUEUE_FOLDER_ID)
-    out_files = {f["name"] for f in list_folder(session, OUT_FOLDER_ID)}
+def filter_pending_jobs(q_files: List[Dict[str, Any]], out_files: set[str], session=None) -> List[Dict[str, Any]]:
     locks = {f["name"]: f for f in q_files if f["name"].endswith(".lock")}
     pending = []
     for f in sorted(q_files, key=lambda x: x.get("modifiedTime", "")):
@@ -149,8 +175,9 @@ def find_pending_jobs(session: requests.Session) -> List[Dict[str, Any]]:
         stem = name[:-4]
         out_zip_name = f"{stem}_outputs.zip"
         if out_zip_name in out_files:
-            print(f"SKIP {name}: {out_zip_name} already exists in _RENDER_OUT/, moving to _RENDER_DONE/", flush=True)
-            move_file(session, f["id"], QUEUE_FOLDER_ID, DONE_FOLDER_ID)
+            print(f"SKIP {name}: {out_zip_name} already exists in _RENDER_OUT/", flush=True)
+            if session is not None:
+                move_file(session, f["id"], QUEUE_FOLDER_ID, DONE_FOLDER_ID)
             continue
         lock_name = f"{stem}.lock"
         if lock_name in locks and is_lock_fresh(locks[lock_name]):
@@ -160,7 +187,15 @@ def find_pending_jobs(session: requests.Session) -> List[Dict[str, Any]]:
     return pending
 
 
+def find_pending_jobs(session) -> List[Dict[str, Any]]:
+    q_files = list_folder(session, QUEUE_FOLDER_ID)
+    out_files = {f["name"] for f in list_folder(session, OUT_FOLDER_ID)}
+    return filter_pending_jobs(q_files, out_files, session=session)
+
+
 def package_outputs(out_dir: Path, stem: str) -> Path:
+    from PIL import Image  # lazy import so --check-only requires zero third-party packages
+
     mp4s = [p for p in sorted(out_dir.glob("*.mp4")) if not p.name.endswith("_raw.mp4") and not p.name.endswith(".silent.mp4")]
     if not mp4s:
         raise RuntimeError(f"No mastered MP4 found in {out_dir}")
@@ -175,31 +210,30 @@ def package_outputs(out_dir: Path, stem: str) -> Path:
         if jpg not in kf_jpgs:
             kf_jpgs.append(jpg)
 
-    out_zip = out_dir / f"{stem}_outputs.zip"
-    with zipfile.ZipFile(out_zip, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as zf:
-        zf.write(master_mp4, arcname=master_mp4.name)
-        for kf in kf_jpgs:
-            zf.write(kf, arcname=kf.name)
-
-    if out_zip.stat().st_size > MAX_ZIP_BYTES:
+    src_mp4 = master_mp4
+    est_bytes = master_mp4.stat().st_size + sum(kf.stat().st_size for kf in kf_jpgs) + 8192
+    if est_bytes > MAX_ZIP_BYTES:
         preview_mp4 = out_dir / f"{master_mp4.stem}_preview.mp4"
         subprocess.run(
             [
                 "ffmpeg", "-y", "-i", str(master_mp4),
-                "-c:v", "libx264", "-preset", "medium", "-crf", "21", "-pix_fmt", "yuv420p",
+                "-c:v", "libx264", "-preset", "fast", "-crf", "21", "-pix_fmt", "yuv420p",
                 "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart",
                 str(preview_mp4),
             ],
             check=True,
         )
-        with zipfile.ZipFile(out_zip, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as zf:
-            zf.write(preview_mp4, arcname=master_mp4.name)
-            for kf in kf_jpgs:
-                zf.write(kf, arcname=kf.name)
+        src_mp4 = preview_mp4
+
+    out_zip = out_dir / f"{stem}_outputs.zip"
+    with zipfile.ZipFile(out_zip, "w", compression=zipfile.ZIP_STORED) as zf:
+        zf.write(src_mp4, arcname=master_mp4.name)
+        for kf in kf_jpgs:
+            zf.write(kf, arcname=kf.name)
     return out_zip
 
 
-def process_job(session: requests.Session, job: Dict[str, Any], worker_name: str) -> None:
+def process_job(session, job: Dict[str, Any], worker_name: str) -> None:
     name = job["name"]
     stem = name[:-4]
     lock_name = f"{stem}.lock"
@@ -229,8 +263,9 @@ def process_job(session: requests.Session, job: Dict[str, Any], worker_name: str
         run_cwd = render_script.parent
 
         env = os.environ.copy()
-        env.setdefault("EFFECTCRAFT_CPU_INFLIGHT", "2")
-        print(f"RUNNING {render_script.name} in {run_cwd}...", flush=True)
+        default_inflight = str(min(4, max(2, os.cpu_count() or 2)))
+        env.setdefault("EFFECTCRAFT_CPU_INFLIGHT", default_inflight)
+        print(f"RUNNING {render_script.name} (EFFECTCRAFT_CPU_INFLIGHT={env['EFFECTCRAFT_CPU_INFLIGHT']}) in {run_cwd}...", flush=True)
         proc = subprocess.run(
             [sys.executable, str(render_script)],
             cwd=str(run_cwd),
@@ -268,16 +303,18 @@ def process_job(session: requests.Session, job: Dict[str, Any], worker_name: str
 def main() -> None:
     ap = argparse.ArgumentParser(description="Dani Creative Co. Zero-Popup Render Queue Worker")
     ap.add_argument("--token", default="", help="Path to drive_token.json (or set DRIVE_TOKEN_JSON env var)")
-    ap.add_argument("--check-only", action="store_true", help="Exit 0 with QUEUE_HAS_JOBS=true/false")
+    ap.add_argument("--check-only", action="store_true", help="Exit 0 with has_jobs=true/false (stdlib only)")
     ap.add_argument("--once", action="store_true", help="Process all currently queued jobs and exit")
     ap.add_argument("--worker", default="github-actions", help="Worker label written into .lock files")
     args = ap.parse_args()
 
     creds = load_token_dict(args.token or None)
-    session = build_session(creds)
-    pending = find_pending_jobs(session)
 
     if args.check_only:
+        token = refresh_access_token_stdlib(creds)
+        q_files = list_folder_stdlib(token, QUEUE_FOLDER_ID)
+        out_files = {f["name"] for f in list_folder_stdlib(token, OUT_FOLDER_ID)}
+        pending = filter_pending_jobs(q_files, out_files, session=None)
         has_jobs = "true" if pending else "false"
         print(f"PENDING_COUNT={len(pending)}", flush=True)
         gh_out = os.environ.get("GITHUB_OUTPUT", "")
@@ -286,6 +323,8 @@ def main() -> None:
                 fh.write(f"has_jobs={has_jobs}\n")
         return
 
+    session = build_session(creds)
+    pending = find_pending_jobs(session)
     if not pending:
         print("Queue empty. Nothing to render.", flush=True)
         return
