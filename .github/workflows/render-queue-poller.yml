@@ -1,0 +1,50 @@
+name: Studio Render Queue Poller
+
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: studio-render-queue-poller
+  cancel-in-progress: false
+
+jobs:
+  check-and-render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+
+    steps:
+      - name: Checkout runner repo
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install lightweight queue check deps
+        run: python3 -m pip install --quiet requests pillow
+
+      - name: Fast check Drive _RENDER_QUEUE
+        id: queue_check
+        env:
+          DRIVE_TOKEN_JSON: ${{ secrets.DRIVE_TOKEN_JSON }}
+        run: python3 scripts/render_queue_worker.py --check-only
+
+      - name: Install EffectCraft CLI and FFmpeg (only when job queued)
+        if: steps.queue_check.outputs.has_jobs == 'true'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg fontconfig
+          curl -fSL "https://github.com/storytold/effectcraft/releases/download/v0.26.0-nightly.20261213.49054223337.1.gf57b7a20a1de/effectcraft-0.26.0-nightly.20261213.49054223337.1.gf57b7a20a1de-linux-x86_64.deb" -o /tmp/effectcraft.deb
+          sudo apt-get install -y -qq /tmp/effectcraft.deb
+          which effectcraft-cli || sudo ln -sf "$(dpkg -L effectcraft-nightly 2>/dev/null | grep -E 'cli$' | head -n 1)" /usr/local/bin/effectcraft-cli
+          effectcraft-cli --version || true
+
+      - name: Render queued Studio jobs
+        if: steps.queue_check.outputs.has_jobs == 'true'
+        env:
+          DRIVE_TOKEN_JSON: ${{ secrets.DRIVE_TOKEN_JSON }}
+          EFFECTCRAFT_CPU_INFLIGHT: "2"
+        run: python3 scripts/render_queue_worker.py --once --worker github-actions
