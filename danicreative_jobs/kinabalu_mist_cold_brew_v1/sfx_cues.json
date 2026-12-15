@@ -1,0 +1,27 @@
+{
+  "duration_sec": 26.5,
+  "vo": {
+    "file": "assets/audio/vo.wav",
+    "start_sec": 0.35,
+    "gain_db": -1.0
+  },
+  "bgm": {
+    "file": "assets/audio/bgm.mp3",
+    "gain_db": -18.5,
+    "fade_in_sec": 0.5,
+    "fade_out_sec": 2.0,
+    "vocal_pocket_eq": "equalizer=f=1200:t=q:w=1.2:g=-5"
+  },
+  "sfx": [
+    { "at_sec": 0.15, "file": "assets/audio/sfx/paper_settle.mp3", "gain_db": -14.0, "note": "Opening focus hunt onto Mt Kinabalu" },
+    { "at_sec": 1.30, "file": "assets/audio/sfx/tactile_tick.mp3", "gain_db": -14.5, "note": "1,500M FG elevation tag snaps in" },
+    { "at_sec": 5.35, "file": "assets/audio/sfx/whoosh_1.mp3", "gain_db": -13.0, "note": "Whip-pan to Sabah Arabica beans & carafe" },
+    { "at_sec": 6.45, "file": "assets/audio/sfx/tactile_tick.mp3", "gain_db": -14.0, "note": "18 Hours highlighter sweep" },
+    { "at_sec": 11.35, "file": "assets/audio/sfx/whoosh_2.mp3", "gain_db": -13.5, "note": "Camera glide down to hero cold brew glass" },
+    { "at_sec": 12.60, "file": "assets/audio/sfx/tactile_tick.mp3", "gain_db": -15.0, "note": "Dark Cacao FG note" },
+    { "at_sec": 14.00, "file": "assets/audio/sfx/tactile_tick.mp3", "gain_db": -15.0, "note": "Wild Honey FG note" },
+    { "at_sec": 15.35, "file": "assets/audio/sfx/tactile_tick.mp3", "gain_db": -15.0, "note": "Crisp Finish FG note" },
+    { "at_sec": 17.35, "file": "assets/audio/sfx/camera_lock.mp3", "gain_db": -13.0, "note": "Whip-pan to ice pour macro" },
+    { "at_sec": 21.75, "file": "assets/audio/sfx/paper_settle.mp3", "gain_db": -13.0, "note": "Glide to Kinabalu Mist cotton end card" }
+  ]
+}
