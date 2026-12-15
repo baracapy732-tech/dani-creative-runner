@@ -1,0 +1,677 @@
+<template>
+  <style>
+    :root {
+      --paper: #F4EFE4;
+      --ink: #1C1916;
+      --ink-soft: #564E44;
+      --vermilion: #B82E22;
+    }
+
+    #root {
+      position: absolute;
+      inset: 0;
+      width: 1080px;
+      height: 1920px;
+      overflow: hidden;
+      background: #DFD3BC;
+      color: var(--ink);
+      font-family: "Plus Jakarta Sans", sans-serif;
+    }
+
+    /* ================= REAL 3D CAMERA VIEWPORT ================= */
+    #lens-viewport {
+      position: absolute;
+      inset: 0;
+      perspective: 1400px;
+      overflow: hidden;
+    }
+
+    /* Plane 1: Real Archival Linen Tabletop Background (0.65x Parallax, Natural Macro Falloff) */
+    #plane-bg {
+      position: absolute;
+      left: -1200px;
+      top: -1200px;
+      width: 4800px;
+      height: 6400px;
+      background-image: url("assets/plates/archival_desk_bg.jpg");
+      background-size: 1600px 2844px;
+      background-repeat: repeat;
+      filter: blur(2.2px) contrast(1.02);
+      will-change: transform, filter;
+    }
+
+    /* Plane 2: Midground Hero Infinite Canvas (1.0x Parallax) */
+    #plane-mid {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 3200px;
+      height: 4600px;
+      transform-origin: 540px 960px;
+      will-change: transform, filter;
+    }
+
+    /* Shared Real Cotton Paper Surface (REAL RASTER PLATE - ZERO CSS FAKE TEXTURE) */
+    .cotton-surface {
+      background-color: var(--paper);
+      background-image: url("assets/plates/cotton_paper_plate.jpg");
+      background-size: cover;
+      background-position: center;
+    }
+
+    /* Letterpress Ink Realism (blends naturally into real cotton paper fibers) */
+    .ink-serif {
+      font-family: "Instrument Serif", Georgia, serif;
+      color: var(--ink);
+      mix-blend-mode: multiply;
+      text-shadow:
+        0 0 1.4px rgba(28, 25, 22, 0.30),
+        0 0 4px rgba(28, 25, 22, 0.10);
+    }
+
+    .ink-mono {
+      font-family: "JetBrains Mono", monospace;
+      color: var(--ink);
+      mix-blend-mode: multiply;
+    }
+
+    /* ================= ZONE A (x:0, y:0): PRINTED AGENCY QUOTE ON REAL COTTON PAPER ================= */
+    #zone-invoice {
+      position: absolute;
+      left: 68px;
+      top: 290px;
+      width: 944px;
+      padding: 82px 66px 92px;
+      box-shadow:
+        0 34px 86px rgba(28, 25, 22, 0.24),
+        0 4px 14px rgba(28, 25, 22, 0.10);
+      transform: rotate(-1.0deg);
+      will-change: filter;
+    }
+
+    .inv-head {
+      border-bottom: 2px solid rgba(28, 25, 22, 0.32);
+      padding-bottom: 24px;
+      margin-bottom: 34px;
+      mix-blend-mode: multiply;
+    }
+
+    .inv-ref {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 18px;
+      letter-spacing: 0.16em;
+      color: var(--ink-soft);
+      text-transform: uppercase;
+      margin-bottom: 10px;
+    }
+
+    .inv-h1 {
+      font-size: 66px;
+      line-height: 0.98;
+    }
+
+    .inv-line {
+      position: relative;
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      padding: 28px 6px;
+      border-bottom: 1px dashed rgba(28, 25, 22, 0.28);
+      mix-blend-mode: multiply;
+    }
+
+    .inv-line .name {
+      font-size: 32px;
+      font-weight: 600;
+      color: var(--ink);
+    }
+
+    .inv-line .price {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 30px;
+      font-weight: 600;
+      color: var(--ink);
+    }
+
+    .slash-svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      overflow: visible;
+      mix-blend-mode: multiply;
+      filter: url(#boil-edge);
+    }
+
+    .inv-total {
+      margin-top: 46px;
+      padding-top: 28px;
+      border-top: 3px solid rgba(28, 25, 22, 0.85);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      mix-blend-mode: multiply;
+    }
+
+    .inv-total-lbl {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 20px;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      color: var(--ink-soft);
+    }
+
+    .inv-total-num {
+      position: relative;
+      display: inline-block;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 92px;
+      font-weight: 600;
+      letter-spacing: -0.03em;
+      color: var(--ink);
+    }
+
+    .underline-svg {
+      position: absolute;
+      left: -10px;
+      bottom: -16px;
+      width: 680px;
+      height: 28px;
+      overflow: visible;
+      mix-blend-mode: multiply;
+      filter: url(#boil-edge);
+    }
+
+    /* ================= ZONE B (x:1480, y:0): REAL ARCHIVAL KOTA KINABALU MAP PLATE ================= */
+    #zone-map {
+      position: absolute;
+      left: 1480px;
+      top: 0px;
+      width: 1080px;
+      height: 1920px;
+      box-shadow: 0 42px 98px rgba(28, 25, 22, 0.28);
+      transform: rotate(0.4deg);
+      overflow: hidden;
+      will-change: filter;
+      background: #EDE6D8;
+    }
+
+    .kk-map-img {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    /* Purely HyperFrames-Animated Doppler Rings anchored on KK Downtown Waterfront */
+    .doppler-hub {
+      position: absolute;
+      left: 550px;
+      top: 1120px;
+      width: 0;
+      height: 0;
+      transform: perspective(900px) rotateX(40deg);
+    }
+
+    .doppler-ring {
+      position: absolute;
+      left: -230px;
+      top: -230px;
+      width: 460px;
+      height: 460px;
+      border-radius: 50%;
+      border: 5px solid var(--vermilion);
+      opacity: 0;
+      mix-blend-mode: multiply;
+      filter: url(#boil-edge);
+    }
+
+    /* Purely HyperFrames-Animated Archival Ink Pins (ZERO baked map labels!) */
+    .ink-pin {
+      position: absolute;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 22px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--ink);
+      background: rgba(244, 239, 228, 0.90);
+      padding: 8px 16px;
+      border-bottom: 3px solid var(--vermilion);
+      box-shadow: 0 6px 18px rgba(28, 25, 22, 0.14);
+      opacity: 0;
+    }
+
+    .ink-pin .dot {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      background: var(--vermilion);
+    }
+
+    /* Geographically aligned to real kk_map_clean.jpg street grid */
+    #pin-gaya   { left: 370px; top: 1030px; }
+    #pin-damai  { left: 660px; top: 890px; }
+    #pin-lintas { left: 610px; top: 1250px; }
+
+    /* Archival title tucked cleanly into upper-left South China Sea open water */
+    .map-title-ink {
+      position: absolute;
+      left: 88px;
+      top: 165px;
+      mix-blend-mode: multiply;
+    }
+
+    .map-title-ink .kicker {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 19px;
+      letter-spacing: 0.22em;
+      color: var(--vermilion);
+      text-transform: uppercase;
+      margin-bottom: 6px;
+    }
+
+    .map-title-ink .city {
+      font-size: 74px;
+      line-height: 0.94;
+    }
+
+    /* ================= ZONE C (x:1480, y:2140): ARCHIVAL COTTON EDITORIAL CLIPPINGS ================= */
+    #zone-editorial {
+      position: absolute;
+      left: 1480px;
+      top: 2140px;
+      width: 1080px;
+      height: 1620px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 64px;
+      padding: 80px 72px;
+    }
+
+    .ink-strip {
+      position: relative;
+      padding: 48px 54px;
+      box-shadow:
+        0 26px 60px rgba(28, 25, 22, 0.20),
+        0 3px 10px rgba(28, 25, 22, 0.08);
+      will-change: transform, filter, opacity;
+    }
+
+    #strip-1 { transform: rotate(-1.4deg); }
+    #strip-2 { transform: rotate(1.0deg); margin-left: 32px; }
+    #strip-3 { transform: rotate(-0.7deg); }
+
+    .ink-strip .headline {
+      font-size: 88px;
+      line-height: 0.96;
+      letter-spacing: -0.02em;
+    }
+
+    .ink-strip .note {
+      margin-top: 14px;
+      font-size: 28px;
+      color: var(--ink-soft);
+      line-height: 1.36;
+      mix-blend-mode: multiply;
+    }
+
+    .ink-strip .red-bar {
+      width: 92px;
+      height: 4px;
+      background: var(--vermilion);
+      margin-bottom: 18px;
+      mix-blend-mode: multiply;
+    }
+
+    /* ================= ZONE D (x:0, y:2140): LETTERPRESS STAMP ON REAL COTTON PAPER ================= */
+    #zone-stamp {
+      position: absolute;
+      left: 60px;
+      top: 2180px;
+      width: 960px;
+      height: 1560px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 64px;
+      box-shadow:
+        0 40px 96px rgba(28, 25, 22, 0.24),
+        0 4px 14px rgba(28, 25, 22, 0.08);
+      transform: rotate(0.4deg);
+    }
+
+    .stamp-city {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 23px;
+      letter-spacing: 0.24em;
+      color: var(--vermilion);
+      text-transform: uppercase;
+      margin-bottom: 24px;
+      mix-blend-mode: multiply;
+    }
+
+    .stamp-brand {
+      font-size: 132px;
+      line-height: 0.92;
+      letter-spacing: -0.02em;
+      margin-bottom: 34px;
+    }
+
+    .stamp-rule {
+      width: 260px;
+      height: 4px;
+      background: var(--vermilion);
+      margin: 0 auto 38px;
+      mix-blend-mode: multiply;
+    }
+
+    .stamp-cta {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 34px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      color: var(--ink);
+      border-bottom: 3px solid var(--vermilion);
+      padding-bottom: 8px;
+      mix-blend-mode: multiply;
+    }
+
+    .stamp-sub {
+      margin-top: 22px;
+      font-size: 26px;
+      color: var(--ink-soft);
+      mix-blend-mode: multiply;
+    }
+
+    /* ================= OPTICAL MACRO LENS PERIPHERAL DOF POCKET ================= */
+    /* Simulates a real 50mm macro lens with crisp focal pocket and soft optical falloff */
+    #dof-pocket {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 40;
+      backdrop-filter: blur(4.5px);
+      -webkit-backdrop-filter: blur(4.5px);
+      mask-image: radial-gradient(ellipse 68% 42% at 50% 48%, transparent 56%, black 100%);
+      -webkit-mask-image: radial-gradient(ellipse 68% 42% at 50% 48%, transparent 56%, black 100%);
+    }
+
+    /* ================= EDITORIAL LOWER-THIRD CAPTIONS (9:16 IG SAFE ZONE) ================= */
+    #caption-bar {
+      position: absolute;
+      left: 72px;
+      right: 72px;
+      bottom: 245px;
+      display: flex;
+      justify-content: center;
+      z-index: 45;
+      pointer-events: none;
+    }
+
+    #caption-text {
+      background: rgba(28, 25, 22, 0.88);
+      color: #F4EFE4;
+      font-family: "Plus Jakarta Sans", sans-serif;
+      font-size: 34px;
+      font-weight: 600;
+      line-height: 1.32;
+      text-align: center;
+      padding: 16px 30px;
+      max-width: 920px;
+      letter-spacing: 0.01em;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.28);
+      opacity: 0;
+    }
+
+    /* ================= OPTICAL VIGNETTE ================= */
+    .lens-vignette {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 50;
+      background: radial-gradient(circle at 50% 48%, transparent 54%, rgba(28, 25, 22, 0.30) 100%);
+    }
+  </style>
+
+  <!-- Boiled Edge SVG Filter (4x/sec for hand-drawn ink strokes & Doppler rings only) -->
+  <svg width="0" height="0" style="position:absolute">
+    <defs>
+      <filter id="boil-edge">
+        <feTurbulence id="boil-turb" type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="1" result="noise" />
+        <feDisplacementMap in="SourceGraphic" in2="noise" scale="2.8" xChannelSelector="R" yChannelSelector="G" />
+      </filter>
+    </defs>
+  </svg>
+
+  <div id="root" data-composition-id="promo" data-width="1080" data-height="1920">
+    <div id="lens-viewport">
+      <!-- LAYER 1: REAL ARCHIVAL LINEN TABLETOP PARALLAX -->
+      <div id="plane-bg"></div>
+
+      <!-- LAYER 2: MIDGROUND CONTINUOUS INFINITE CANVAS -->
+      <div id="plane-mid">
+        <!-- ZONE A: PRINTED AGENCY QUOTE ON REAL COTTON PAPER -->
+        <div id="zone-invoice" class="cotton-surface">
+          <div class="inv-head dim-line">
+            <div class="inv-ref">QUOTATION #409 &bull; KOTA KINABALU</div>
+            <div class="inv-h1 ink-serif">Traditional Studio Quote</div>
+          </div>
+
+          <div class="inv-line dim-line" id="row-1">
+            <span class="name">Camera &amp; Lighting Crew</span>
+            <span class="price">RM 4,500</span>
+            <svg class="slash-svg" viewBox="0 0 812 96" preserveAspectRatio="none">
+              <path id="slash-1" d="M 8 54 Q 260 36 530 56 T 802 42" fill="none" stroke="#B82E22" stroke-width="8" stroke-linecap="round" stroke-dasharray="900" stroke-dashoffset="900" />
+            </svg>
+          </div>
+
+          <div class="inv-line dim-line" id="row-2">
+            <span class="name">Three-Week Wait</span>
+            <span class="price">RM 3,000</span>
+            <svg class="slash-svg" viewBox="0 0 812 96" preserveAspectRatio="none">
+              <path id="slash-2" d="M 12 46 Q 290 64 580 42 T 798 56" fill="none" stroke="#B82E22" stroke-width="8" stroke-linecap="round" stroke-dasharray="900" stroke-dashoffset="900" />
+            </svg>
+          </div>
+
+          <div class="inv-line dim-line" id="row-3">
+            <span class="name">Corporate Retainer</span>
+            <span class="price">RM 2,500</span>
+            <svg class="slash-svg" viewBox="0 0 812 96" preserveAspectRatio="none">
+              <path id="slash-3" d="M 10 52 Q 250 34 550 58 T 804 44" fill="none" stroke="#B82E22" stroke-width="8" stroke-linecap="round" stroke-dasharray="900" stroke-dashoffset="900" />
+            </svg>
+          </div>
+
+          <div class="inv-total">
+            <div class="inv-total-lbl dim-line">Total for one 30-second promo</div>
+            <div class="inv-total-num">
+              RM 10,000.00
+              <svg class="underline-svg" viewBox="0 0 680 28" preserveAspectRatio="none">
+                <path id="total-ul" d="M 6 16 Q 210 6 440 16 T 672 11" fill="none" stroke="#B82E22" stroke-width="7" stroke-linecap="round" stroke-dasharray="720" stroke-dashoffset="720" />
+              </svg>
+            </div>
+          </div>
+        </div>
+
+        <!-- ZONE B: 100% CLEAN REAL ARCHIVAL KOTA KINABALU CARTOGRAPHIC MAP PLATE -->
+        <div id="zone-map">
+          <img class="kk-map-img" src="assets/plates/kk_map_clean.jpg" alt="Archival Kota Kinabalu Map" />
+
+          <div class="map-title-ink">
+            <div class="kicker">Built Right Here</div>
+            <div class="city ink-serif">Kota Kinabalu</div>
+          </div>
+
+          <!-- Purely HyperFrames-animated Doppler rings over KK coastal grid -->
+          <div class="doppler-hub">
+            <div class="doppler-ring" id="ring-1"></div>
+            <div class="doppler-ring" id="ring-2"></div>
+            <div class="doppler-ring" id="ring-3"></div>
+          </div>
+
+          <!-- Purely HyperFrames-animated single district pins -->
+          <div class="ink-pin" id="pin-gaya"><span class="dot"></span>Gaya Street</div>
+          <div class="ink-pin" id="pin-damai"><span class="dot"></span>Damai</div>
+          <div class="ink-pin" id="pin-lintas"><span class="dot"></span>Lintas</div>
+        </div>
+
+        <!-- ZONE C: ARCHIVAL COTTON PAPER EDITORIAL CLIPPINGS (ZERO SAAS/SLIDE CARDS) -->
+        <div id="zone-editorial">
+          <div class="ink-strip cotton-surface" id="strip-1">
+            <div class="red-bar"></div>
+            <div class="headline ink-serif">Real Typography.</div>
+            <div class="note">Letterpress ink and bold hierarchy built to stop the scroll.</div>
+          </div>
+          <div class="ink-strip cotton-surface" id="strip-2">
+            <div class="red-bar"></div>
+            <div class="headline ink-serif">Tactile Motion.</div>
+            <div class="note">12fps handcrafted movement and real camera parallax.</div>
+          </div>
+          <div class="ink-strip cotton-surface" id="strip-3">
+            <div class="red-bar"></div>
+            <div class="headline ink-serif">Studio Sound.</div>
+            <div class="note">Unique music spine, real foley SFX, and broadcast voiceover.</div>
+          </div>
+        </div>
+
+        <!-- ZONE D: LETTERPRESS STAMP ON REAL COTTON PAPER -->
+        <div id="zone-stamp" class="cotton-surface">
+          <div class="stamp-city">KOTA KINABALU &bull; SABAH</div>
+          <div class="stamp-brand ink-serif" data-var-text="brand">DaniCreative.Co</div>
+          <div class="stamp-rule" id="stamp-rule"></div>
+          <div class="stamp-cta" data-var-text="cta">DM @danicreative.co</div>
+          <div class="stamp-sub">Story-driven promos for local businesses.</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- OPTICAL MACRO LENS PERIPHERAL DEPTH-OF-FIELD -->
+    <div id="dof-pocket"></div>
+
+    <!-- EDITORIAL LOWER-THIRD CAPTIONS -->
+    <div id="caption-bar">
+      <div id="caption-text"></div>
+    </div>
+
+    <div class="lens-vignette"></div>
+  </div>
+
+  <script>
+    const tl = gsap.timeline({ paused: true });
+
+    // Boiled edge turbulence at 4x/sec
+    const turb = document.getElementById("boil-turb");
+    const boil = { t: 0 };
+    tl.to(boil, {
+      t: 25,
+      duration: 25,
+      ease: "none",
+      onUpdate: () => { if (turb) turb.setAttribute("seed", String(1 + Math.floor(boil.t * 4))); }
+    }, 0);
+
+    // Real 3D Camera Controller -> drives tabletop (0.65x) and hero canvas (1.0x) simultaneously
+    const cam = { x: 0, y: 0, zoom: 1.0, rot: 0 };
+    const bgEl = document.getElementById("plane-bg");
+    const midEl = document.getElementById("plane-mid");
+
+    function applyCamera() {
+      bgEl.style.transform = `translate3d(${(-cam.x * 0.65).toFixed(1)}px, ${(-cam.y * 0.65).toFixed(1)}px, 0) scale(${(1 + (cam.zoom - 1) * 0.65).toFixed(4)}) rotate(${(cam.rot * 0.5).toFixed(2)}deg)`;
+      midEl.style.transform = `translate3d(${(-cam.x).toFixed(1)}px, ${(-cam.y).toFixed(1)}px, 0) scale(${cam.zoom.toFixed(4)}) rotate(${cam.rot.toFixed(2)}deg)`;
+    }
+    applyCamera();
+
+    function moveCam(vars, at) {
+      tl.to(cam, { ...vars, onUpdate: applyCamera }, at);
+    }
+
+    // Editorial Caption Sync (matches 22.8s vo_v2.wav starting at 0.4s)
+    const capEl = document.getElementById("caption-text");
+    const captions = [
+      [0.4, 3.6, "Ten thousand ringgit... for one 30-second promo?"],
+      [3.9, 9.8, "Traditional agencies charge KK shops for crews, 3-week waits, and retainers."],
+      [10.4, 15.8, "DaniCreative.Co builds story-driven promos right here in Kota Kinabalu."],
+      [16.2, 20.6, "Real typography, tactile motion, and studio sound."],
+      [21.0, 24.4, "DM @danicreative.co on Instagram today."]
+    ];
+    captions.forEach(([s, e, txt]) => {
+      tl.call(() => { capEl.textContent = txt; }, null, s);
+      tl.to(capEl, { opacity: 1, duration: 0.2 }, s);
+      tl.to(capEl, { opacity: 0, duration: 0.2 }, e);
+    });
+
+    // ================= BEAT 1 (0.0s -> 4.2s): MACRO OPTICAL RACK FOCUS ONTO RM 10,000 =================
+    tl.set("#zone-invoice", { filter: "blur(10px)" }, 0);
+    tl.to("#zone-invoice", { filter: "blur(0px)", duration: 0.9, ease: "power2.out" }, 0.25);
+
+    // Dolly into RM 10,000 + contrast dim + boiled red-ink underline
+    moveCam({ x: 35, y: 170, zoom: 1.18, rot: 0.7, duration: 1.1, ease: "power2.out" }, 0.65);
+    tl.to(".dim-line", { opacity: 0.22, duration: 0.45, ease: "power2.out" }, 1.0);
+    tl.to("#total-ul", { strokeDashoffset: 0, duration: 0.55, ease: "steps(7)" }, 1.2);
+
+    // ================= BEAT 2 (4.2s -> 10.1s): BOILED RED SLASHES ON INFINITE CANVAS =================
+    tl.to(".dim-line", { opacity: 1, duration: 0.35 }, 4.2);
+    moveCam({ x: 0, y: -30, zoom: 1.04, rot: -0.35, duration: 0.9, ease: "power2.inOut" }, 4.2);
+
+    tl.to("#slash-1", { strokeDashoffset: 0, duration: 0.4, ease: "steps(5)" }, 5.35);
+    tl.to("#row-1 .name, #row-1 .price", { opacity: 0.4, duration: 0.2 }, 5.6);
+
+    tl.to("#slash-2", { strokeDashoffset: 0, duration: 0.4, ease: "steps(5)" }, 6.75);
+    tl.to("#row-2 .name, #row-2 .price", { opacity: 0.4, duration: 0.2 }, 7.0);
+
+    tl.to("#slash-3", { strokeDashoffset: 0, duration: 0.4, ease: "steps(5)" }, 8.15);
+    tl.to("#row-3 .name, #row-3 .price", { opacity: 0.4, duration: 0.2 }, 8.4);
+
+    // ================= BEAT 3 (10.1s -> 16.5s): WHIP-PAN TO REAL ARCHIVAL KK MAP =================
+    tl.to("#plane-mid", { filter: "blur(7px)", duration: 0.25, ease: "power2.in" }, 10.1);
+    tl.to("#plane-mid", { filter: "blur(0px)", duration: 0.35, ease: "power2.out" }, 10.45);
+    moveCam({ x: 1480, y: 0, zoom: 1.03, rot: -0.4, duration: 0.85, ease: "power3.inOut" }, 10.1);
+
+    // Slow documentary macro dolly into Kota Kinabalu waterfront as Doppler rings pulse
+    moveCam({ x: 1510, y: 80, zoom: 1.18, rot: 0.25, duration: 5.2, ease: "none" }, 11.0);
+
+    [0, 1, 2].forEach((i) => {
+      tl.fromTo(`#ring-${i + 1}`,
+        { scale: 0.12, opacity: 0.90, borderWidth: "7px" },
+        { scale: 1.75, opacity: 0, borderWidth: "1px", duration: 2.0, ease: "power1.out", repeat: 2 },
+        10.7 + i * 1.2
+      );
+    });
+
+    tl.fromTo("#pin-gaya",   { y: 20, opacity: 0 }, { y: 0, opacity: 1, duration: 0.32, ease: "steps(4)" }, 11.4);
+    tl.fromTo("#pin-damai",  { y: 20, opacity: 0 }, { y: 0, opacity: 1, duration: 0.32, ease: "steps(4)" }, 12.6);
+    tl.fromTo("#pin-lintas", { y: 20, opacity: 0 }, { y: 0, opacity: 1, duration: 0.32, ease: "steps(4)" }, 13.8);
+
+    // ================= BEAT 4 (16.5s -> 21.2s): GLIDE DOWN + RACK FOCUS ACROSS COTTON CLIPPINGS =================
+    tl.set("#strip-1", { filter: "blur(0px)", opacity: 1 }, 16.5);
+    tl.set("#strip-2", { filter: "blur(8px)", opacity: 0.50 }, 16.5);
+    tl.set("#strip-3", { filter: "blur(11px)", opacity: 0.38 }, 16.5);
+
+    moveCam({ x: 1480, y: 1980, zoom: 1.04, rot: 0.35, duration: 0.9, ease: "power3.inOut" }, 16.4);
+
+    // Optical rack focus Strip 1 -> Strip 2
+    tl.to("#strip-1", { filter: "blur(8px)", opacity: 0.48, duration: 0.45 }, 18.0);
+    tl.to("#strip-2", { filter: "blur(0px)", opacity: 1, duration: 0.45 }, 18.0);
+    moveCam({ x: 1495, y: 2110, zoom: 1.06, rot: -0.25, duration: 0.6, ease: "power2.inOut" }, 18.0);
+
+    // Optical rack focus Strip 2 -> Strip 3
+    tl.to("#strip-2", { filter: "blur(8px)", opacity: 0.48, duration: 0.45 }, 19.5);
+    tl.to("#strip-3", { filter: "blur(0px)", opacity: 1, duration: 0.45 }, 19.5);
+    moveCam({ x: 1480, y: 2240, zoom: 1.06, rot: 0.2, duration: 0.6, ease: "power2.inOut" }, 19.5);
+
+    // ================= BEAT 5 (21.2s -> 25.0s): WHIP-PAN LEFT TO LETTERPRESS STAMP =================
+    tl.set("#zone-stamp", { filter: "blur(9px)" }, 21.1);
+    moveCam({ x: 0, y: 2020, zoom: 1.0, rot: 0, duration: 0.85, ease: "power3.inOut" }, 21.1);
+    tl.to("#zone-stamp", { filter: "blur(0px)", duration: 0.65, ease: "power2.out" }, 21.65);
+    tl.fromTo("#stamp-rule", { scaleX: 0 }, { scaleX: 1, duration: 0.45, ease: "steps(5)" }, 21.9);
+
+    window.__timelines["promo"] = tl;
+  </script>
+</template>

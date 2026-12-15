@@ -1,0 +1,46 @@
+{
+  "specs": [
+    "Instrument Serif:400,400i",
+    "Plus Jakarta Sans:400,600,700",
+    "JetBrains Mono:400,600"
+  ],
+  "format": "woff2",
+  "css_url": "https://fonts.googleapis.com/css2?family=Instrument+Serif:ital,wght@0,400;1,400&family=Plus+Jakarta+Sans:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap",
+  "css_file": "C:\\AI-Arsenal\\DaniCreative.Co\\04_Client_Projects\\2026-12_DaniCreative_Portfolio_Promo_01\\03_Raw_Assets\\fonts\\fonts.css",
+  "out_dir": "C:\\AI-Arsenal\\DaniCreative.Co\\04_Client_Projects\\2026-12_DaniCreative_Portfolio_Promo_01\\03_Raw_Assets\\fonts",
+  "font_count": 4,
+  "files": [
+    {
+      "file": "instrument-serif-400-italic-latin.woff2",
+      "family": "Instrument Serif",
+      "weight": "400",
+      "style": "italic",
+      "subset": "latin",
+      "bytes": 22128
+    },
+    {
+      "file": "instrument-serif-400-normal-latin.woff2",
+      "family": "Instrument Serif",
+      "weight": "400",
+      "style": "normal",
+      "subset": "latin",
+      "bytes": 21032
+    },
+    {
+      "file": "jetbrains-mono-400-normal-latin.woff2",
+      "family": "JetBrains Mono",
+      "weight": "400",
+      "style": "normal",
+      "subset": "latin",
+      "bytes": 31432
+    },
+    {
+      "file": "plus-jakarta-sans-400-normal-latin.woff2",
+      "family": "Plus Jakarta Sans",
+      "weight": "400",
+      "style": "normal",
+      "subset": "latin",
+      "bytes": 27348
+    }
+  ]
+}

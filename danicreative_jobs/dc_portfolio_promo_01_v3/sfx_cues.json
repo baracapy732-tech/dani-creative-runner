@@ -1,0 +1,26 @@
+{
+  "duration_sec": 25.0,
+  "vo": {
+    "file": "assets/audio/vo.wav",
+    "start_sec": 0.4,
+    "gain_db": -1.5
+  },
+  "bgm": {
+    "file": "assets/audio/bgm.mp3",
+    "gain_db": -19.0,
+    "fade_in_sec": 0.35,
+    "fade_out_sec": 1.8,
+    "vocal_pocket_eq": "equalizer=f=1200:t=q:w=1.2:g=-5"
+  },
+  "sfx": [
+    { "at_sec": 0.12, "file": "assets/audio/sfx/paper_slide.mp3", "gain_db": -12.0, "note": "J-cut macro rack focus onto invoice" },
+    { "at_sec": 1.15, "file": "assets/audio/sfx/soft_click.mp3", "gain_db": -13.5, "note": "RM 10,000 underline draw" },
+    { "at_sec": 5.30, "file": "assets/audio/sfx/pen_slash_1.mp3", "gain_db": -12.0, "note": "Slash 1: Camera crews" },
+    { "at_sec": 6.70, "file": "assets/audio/sfx/pen_slash_2.mp3", "gain_db": -12.5, "note": "Slash 2: Three-week waits" },
+    { "at_sec": 8.10, "file": "assets/audio/sfx/pen_slash_3.mp3", "gain_db": -12.0, "note": "Slash 3: Corporate retainers" },
+    { "at_sec": 10.10, "file": "assets/audio/sfx/whoosh_pan.mp3", "gain_db": -12.5, "note": "Whip-pan across 3D infinite canvas to KK map" },
+    { "at_sec": 10.45, "file": "assets/audio/sfx/breaker_cut.mp3", "gain_db": -11.5, "note": "Map lock-in + Doppler start" },
+    { "at_sec": 16.50, "file": "assets/audio/sfx/whoosh_soft.mp3", "gain_db": -14.0, "note": "Camera glide down to editorial paper clippings" },
+    { "at_sec": 21.30, "file": "assets/audio/sfx/stamp_accent.mp3", "gain_db": -13.5, "note": "Letterpress DaniCreative.Co stamp lands" }
+  ]
+}
