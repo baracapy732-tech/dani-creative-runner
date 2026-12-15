@@ -1,0 +1,27 @@
+{
+  "duration_sec": 26.5,
+  "vo": {
+    "file": "assets/audio/vo.wav",
+    "start_sec": 0.35,
+    "gain_db": -1.0
+  },
+  "bgm": {
+    "file": "assets/audio/bgm.mp3",
+    "gain_db": -18.5,
+    "fade_in_sec": 0.5,
+    "fade_out_sec": 2.0,
+    "vocal_pocket_eq": "equalizer=f=1200:t=q:w=1.2:g=-5"
+  },
+  "sfx": [
+    { "at_sec": 0.15, "file": "assets/audio/sfx/paper_settle.mp3", "gain_db": -14.0, "note": "Opening optical focus settle onto Mt Kinabalu" },
+    { "at_sec": 1.30, "file": "assets/audio/sfx/tactile_tick.mp3", "gain_db": -14.5, "note": "1,500M elevation callout snaps sharp" },
+    { "at_sec": 5.35, "file": "assets/audio/sfx/whoosh_1.mp3", "gain_db": -12.5, "note": "Ease-peak hard cut into Sabah Arabica carafe" },
+    { "at_sec": 6.45, "file": "assets/audio/sfx/tactile_tick.mp3", "gain_db": -13.5, "note": "Contrast Callout punch-in on eighteen slow hours" },
+    { "at_sec": 11.35, "file": "assets/audio/sfx/whoosh_2.mp3", "gain_db": -12.5, "note": "Ease-peak hard cut into frosted amber bottle hero" },
+    { "at_sec": 12.60, "file": "assets/audio/sfx/tactile_tick.mp3", "gain_db": -14.5, "note": "Contrast Callout: Dark cacao" },
+    { "at_sec": 14.00, "file": "assets/audio/sfx/tactile_tick.mp3", "gain_db": -14.5, "note": "Contrast Callout: Wild honey" },
+    { "at_sec": 15.35, "file": "assets/audio/sfx/tactile_tick.mp3", "gain_db": -14.5, "note": "Contrast Callout: Crisp mountain finish" },
+    { "at_sec": 17.35, "file": "assets/audio/sfx/camera_lock.mp3", "gain_db": -12.5, "note": "Low-shutter flash cut into ice pour macro" },
+    { "at_sec": 21.75, "file": "assets/audio/sfx/paper_settle.mp3", "gain_db": -12.5, "note": "Settle into archival cotton end card with RGBA bottle" }
+  ]
+}

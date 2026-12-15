@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html
+  lang="en"
+  data-composition-variables='[
+    {"id":"product","type":"string","label":"Product","default":"Kinabalu Mist"},
+    {"id":"origin","type":"string","label":"Origin","default":"Sabah Highland Cold Brew"}
+  ]'
+>
+  <head>
+    <meta charset="UTF-8" />
+    <title>Kinabalu Mist Cold Brew v2 - Spec Product Commercial (Native 9:16)</title>
+    <link rel="stylesheet" href="assets/fonts/fonts.css" />
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
+    <style>
+      * { box-sizing: border-box; margin: 0; padding: 0; }
+      html, body { width: 1080px; height: 1920px; overflow: hidden; background: #DFD3BC; }
+      #root { position: relative; width: 1080px; height: 1920px; overflow: hidden; background: #DFD3BC; }
+    </style>
+  </head>
+  <body>
+    <div
+      id="root"
+      data-composition-id="main"
+      data-start="0"
+      data-duration="26.5"
+      data-width="1080"
+      data-height="1920"
+    >
+      <div
+        id="promo"
+        data-composition-id="promo"
+        data-composition-src="compositions/kinabalu_mist_v2.html"
+        data-start="0"
+        data-duration="26.5"
+        data-track-index="1"
+        data-track-kind="graphics"
+        data-width="1080"
+        data-height="1920"
+      ></div>
+    </div>
+    <script>
+      window.__timelines = window.__timelines || {};
+      window.__timelines["main"] = gsap.timeline({ paused: true });
+    </script>
+  </body>
+</html>

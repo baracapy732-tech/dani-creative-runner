@@ -1,0 +1,660 @@
+<template>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    #root {
+      position: relative;
+      width: 1080px;
+      height: 1920px;
+      overflow: hidden;
+      background: #DFD3BC;
+      font-family: 'Instrument Serif', Georgia, serif;
+      color: #1F1915;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .scene {
+      position: absolute;
+      inset: 0;
+      width: 1080px;
+      height: 1920px;
+      overflow: hidden;
+      opacity: 0;
+      will-change: transform, opacity;
+    }
+
+    .camera-rig {
+      position: absolute;
+      inset: 0;
+      width: 1080px;
+      height: 1920px;
+      transform-origin: 50% 50%;
+      will-change: transform, filter;
+    }
+
+    .plate-bg {
+      position: absolute;
+      left: -6%;
+      top: -6%;
+      width: 112%;
+      height: 112%;
+      object-fit: cover;
+      will-change: transform, filter;
+    }
+
+    .cotton-fullbleed {
+      position: absolute;
+      left: -11%;
+      top: -11%;
+      width: 122%;
+      height: 122%;
+      object-fit: cover;
+      will-change: transform;
+    }
+
+    /* Editorial Letterpress Ink Stack (Chris Moran craft) */
+    .ink-dark {
+      color: #211914;
+      text-shadow:
+        0 0 1px rgba(33, 25, 20, 0.50),
+        0 0 4px rgba(33, 25, 20, 0.28),
+        0 0 10px rgba(33, 25, 20, 0.14);
+      filter: url(#ink-boil);
+    }
+
+    .ink-mahogany {
+      color: #632811;
+      text-shadow:
+        0 0 1px rgba(99, 40, 17, 0.52),
+        0 0 5px rgba(99, 40, 17, 0.30),
+        0 0 12px rgba(99, 40, 17, 0.15);
+      filter: url(#ink-boil);
+    }
+
+    .mono-label {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 21px;
+      letter-spacing: 0.28em;
+      text-transform: uppercase;
+      color: #3A2E26;
+      opacity: 0.86;
+    }
+
+    .hairline {
+      height: 2px;
+      background: #2C221B;
+      opacity: 0.65;
+      transform-origin: left center;
+    }
+
+    /* Beat 1: Origin Highlands */
+    #s1-type {
+      position: absolute;
+      top: 175px;
+      left: 110px;
+      right: 110px;
+      z-index: 6;
+      text-align: left;
+    }
+    #s1-elev {
+      font-size: 156px;
+      line-height: 0.92;
+      font-style: italic;
+      font-weight: 400;
+      letter-spacing: -0.02em;
+    }
+    #s1-rule {
+      width: 240px;
+      margin: 22px 0 18px 4px;
+    }
+    #s1-sub {
+      padding-left: 4px;
+    }
+    #s1-fg-branch {
+      position: absolute;
+      right: -180px;
+      bottom: -95px;
+      width: 980px;
+      height: auto;
+      z-index: 8;
+      pointer-events: none;
+      transform-origin: 80% 85%;
+      will-change: transform, filter;
+    }
+
+    /* Beat 2: Craft 18-Hour Extraction (Contrast Callout) */
+    #s2-callout-wrap {
+      position: absolute;
+      top: 170px;
+      left: 110px;
+      right: 110px;
+      z-index: 6;
+      transform-origin: 18% 55%;
+      will-change: transform;
+    }
+    .s2-line {
+      font-size: 74px;
+      line-height: 1.08;
+      letter-spacing: -0.015em;
+    }
+    .s2-dim {
+      display: inline-block;
+      will-change: opacity, filter;
+    }
+    #s2-target {
+      display: inline-block;
+      font-style: italic;
+      font-size: 86px;
+      line-height: 1.02;
+      margin-top: 6px;
+      will-change: transform, opacity;
+    }
+    #s2-fg-beans {
+      position: absolute;
+      left: -140px;
+      bottom: -80px;
+      width: 640px;
+      height: auto;
+      z-index: 8;
+      pointer-events: none;
+      will-change: transform, filter;
+    }
+
+    /* Beat 3: Hero Bottle & Tasting Notes Contrast Callout */
+    #s3-type-wrap {
+      position: absolute;
+      top: 155px;
+      left: 110px;
+      right: 110px;
+      z-index: 6;
+      text-align: center;
+    }
+    #s3-kicker {
+      font-size: 40px;
+      font-style: italic;
+      color: #3A2E26;
+      margin-bottom: 24px;
+      will-change: opacity;
+    }
+    .tasting-row {
+      font-size: 72px;
+      line-height: 1.06;
+      letter-spacing: -0.01em;
+      transform-origin: 50% 50%;
+      will-change: opacity, transform, filter;
+    }
+    #s3-note-2 { font-style: italic; }
+
+    /* Beat 4: Ice Pour Sensory Payoff */
+    #s4-type-wrap {
+      position: absolute;
+      top: 165px;
+      left: 110px;
+      right: 110px;
+      z-index: 6;
+      text-align: left;
+    }
+    #s4-title {
+      font-size: 112px;
+      line-height: 0.94;
+      letter-spacing: -0.02em;
+    }
+    #s4-sub {
+      margin-top: 16px;
+      padding-left: 4px;
+    }
+
+    /* Beat 5: Archival Cotton End Card with True Native RGBA Cutouts */
+    #s5-bottle-stage {
+      position: absolute;
+      top: 175px;
+      left: 0;
+      right: 0;
+      height: 1020px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 5;
+      will-change: transform;
+    }
+    #s5-bottle-shadow {
+      position: absolute;
+      bottom: 62px;
+      width: 340px;
+      height: 54px;
+      border-radius: 50%;
+      background: radial-gradient(ellipse at center, rgba(35, 22, 14, 0.42) 0%, rgba(35, 22, 14, 0.14) 55%, rgba(35, 22, 14, 0) 78%);
+      filter: blur(8px);
+      z-index: 4;
+    }
+    #s5-bottle-img {
+      position: relative;
+      height: 920px;
+      width: auto;
+      z-index: 6;
+      filter: drop-shadow(0 18px 26px rgba(34, 22, 14, 0.20));
+      will-change: transform;
+    }
+    #s5-beans-img {
+      position: absolute;
+      right: 120px;
+      bottom: 64px;
+      width: 320px;
+      height: auto;
+      z-index: 7;
+      filter: drop-shadow(0 12px 14px rgba(34, 22, 14, 0.24));
+      will-change: transform;
+    }
+    #s5-lockup {
+      position: absolute;
+      top: 1215px;
+      left: 110px;
+      right: 110px;
+      text-align: center;
+      z-index: 8;
+    }
+    #s5-brand {
+      font-size: 98px;
+      line-height: 0.96;
+      letter-spacing: 0.04em;
+    }
+    #s5-sub {
+      margin-top: 16px;
+      font-size: 20px;
+      letter-spacing: 0.30em;
+    }
+    #s5-rule {
+      width: 260px;
+      margin: 28px auto 26px auto;
+      transform-origin: center center;
+    }
+    #s5-tagline {
+      font-size: 40px;
+      font-style: italic;
+      line-height: 1.2;
+      color: #2B211A;
+    }
+    #s5-credit {
+      margin-top: 56px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 16px;
+      letter-spacing: 0.26em;
+      text-transform: uppercase;
+      color: #4A3D33;
+      opacity: 0.58;
+    }
+
+    /* Unified Footage Homogenization & Analog Sauce Layer */
+    #sauce-grade {
+      position: absolute;
+      inset: 0;
+      z-index: 30;
+      pointer-events: none;
+      background: linear-gradient(180deg, rgba(242, 222, 190, 0.07) 0%, rgba(255, 245, 228, 0.02) 48%, rgba(42, 26, 15, 0.14) 100%);
+      mix-blend-mode: multiply;
+    }
+    #sauce-vignette {
+      position: absolute;
+      inset: 0;
+      z-index: 31;
+      pointer-events: none;
+      background: radial-gradient(ellipse 74% 72% at 50% 48%, rgba(0, 0, 0, 0) 56%, rgba(28, 19, 13, 0.34) 100%);
+    }
+    #sauce-grain {
+      position: absolute;
+      inset: -120px;
+      z-index: 32;
+      pointer-events: none;
+      opacity: 0.14;
+      mix-blend-mode: overlay;
+      filter: url(#film-grain);
+      background: #808080;
+    }
+    #flash-cut {
+      position: absolute;
+      inset: 0;
+      z-index: 35;
+      pointer-events: none;
+      background: #F6ECD8;
+      opacity: 0;
+    }
+  </style>
+
+  <div id="root">
+    <!-- SVG Analog Ink Boil & Film Grain Filters -->
+    <svg width="0" height="0" style="position:absolute;pointer-events:none;">
+      <defs>
+        <filter id="ink-boil" x="-6%" y="-6%" width="112%" height="112%">
+          <feTurbulence id="ink-turb" type="fractalNoise" baseFrequency="0.032" numOctaves="2" seed="3" result="noise" />
+          <feDisplacementMap in="SourceGraphic" in2="noise" scale="1.35" xChannelSelector="R" yChannelSelector="G" />
+        </filter>
+        <filter id="film-grain">
+          <feTurbulence type="fractalNoise" baseFrequency="0.72" numOctaves="3" stitchTiles="stitch" />
+          <feColorMatrix type="saturate" values="0" />
+        </filter>
+      </defs>
+    </svg>
+
+    <!-- BEAT 1: ORIGIN (0.00s - 5.40s) -->
+    <div id="scene-1" class="scene">
+      <div id="cam-1" class="camera-rig">
+        <img id="s1-bg" class="plate-bg" src="assets/plates/plate_highlands_hd.jpg" alt="" />
+        <div id="s1-type">
+          <div id="s1-elev" class="ink-dark">1,500M</div>
+          <div id="s1-rule" class="hairline"></div>
+          <div id="s1-sub" class="mono-label">MOUNT KINABALU &middot; SABAH</div>
+        </div>
+        <img id="s1-fg-branch" src="assets/plates/cutout_coffee_branch_rgba.png" alt="" />
+      </div>
+    </div>
+
+    <!-- BEAT 2: CRAFT 18-HOUR EXTRACTION (5.40s - 11.40s) -->
+    <div id="scene-2" class="scene">
+      <div id="cam-2" class="camera-rig">
+        <img id="s2-bg" class="plate-bg" src="assets/plates/plate_beans_carafe_hd.jpg" alt="" />
+        <div id="s2-callout-wrap">
+          <div class="s2-line ink-dark"><span class="s2-dim">Small-batch Sabah Arabica,</span></div>
+          <div class="s2-line ink-dark"><span class="s2-dim">steeped cold for</span></div>
+          <div id="s2-target" class="ink-mahogany">eighteen slow hours.</div>
+        </div>
+        <img id="s2-fg-beans" src="assets/plates/cutout_roasted_beans_rgba.png" alt="" />
+      </div>
+    </div>
+
+    <!-- BEAT 3: HERO BOTTLE & TASTING NOTES (11.40s - 17.40s) -->
+    <div id="scene-3" class="scene">
+      <div id="cam-3" class="camera-rig">
+        <img id="s3-bg" class="plate-bg" src="assets/plates/plate_bottle_hero_hd.png" alt="" />
+        <div id="s3-type-wrap">
+          <div id="s3-kicker" class="ink-dark">No bitterness. No shortcuts.</div>
+          <div id="s3-note-1" class="tasting-row ink-dark">Dark cacao,</div>
+          <div id="s3-note-2" class="tasting-row ink-mahogany">wild honey,</div>
+          <div id="s3-note-3" class="tasting-row ink-dark">crisp mountain finish.</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- BEAT 4: SENSORY PAYOFF ICE POUR (17.40s - 21.80s) -->
+    <div id="scene-4" class="scene">
+      <div id="cam-4" class="camera-rig">
+        <img id="s4-bg" class="plate-bg" src="assets/plates/plate_ice_pour_hd.png" alt="" />
+        <div id="s4-type-wrap">
+          <div id="s4-title" class="ink-dark">Kinabalu Mist</div>
+          <div id="s4-sub" class="mono-label">COLD BREW &middot; SMALL BATCH</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- BEAT 5: ARCHIVAL COTTON END CARD (21.80s - 26.50s) -->
+    <div id="scene-5" class="scene">
+      <div id="cam-5" class="camera-rig">
+        <img id="s5-bg" class="cotton-fullbleed" src="assets/plates/bg_cotton_desk_hd.png" alt="" />
+        <div id="s5-bottle-stage">
+          <div id="s5-bottle-shadow"></div>
+          <img id="s5-bottle-img" src="assets/plates/cutout_bottle_rgba.png" alt="" />
+          <img id="s5-beans-img" src="assets/plates/cutout_roasted_beans_rgba.png" alt="" />
+        </div>
+        <div id="s5-lockup">
+          <div id="s5-brand" class="ink-dark">KINABALU MIST</div>
+          <div id="s5-sub" class="mono-label">SABAH HIGHLAND COLD BREW</div>
+          <div id="s5-rule" class="hairline"></div>
+          <div id="s5-tagline" class="ink-dark">Brewed in Sabah. Poured cold in Kota Kinabalu.</div>
+          <div id="s5-credit">SPEC FILM BY DANICREATIVE.CO</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- UNIFIED HOMOGENIZATION & FILM SAUCE LAYER -->
+    <div id="sauce-grade"></div>
+    <div id="sauce-vignette"></div>
+    <div id="sauce-grain"></div>
+    <div id="flash-cut"></div>
+  </div>
+
+  <script>
+    (function () {
+      const root = document.getElementById("root");
+      const tl = gsap.timeline({ paused: true });
+
+      // Deterministic 4fps film grain & subtle analog boil across 26.5s (106 steps)
+      const grain = document.getElementById("sauce-grain");
+      const inkTurb = document.getElementById("ink-turb");
+      const boilOffsets = [
+        [0, 0], [-28, 19], [22, -31], [-16, -24],
+        [34, 14], [-24, 28], [18, -14], [-32, -8]
+      ];
+      for (let i = 0; i < 106; i++) {
+        const t = i * 0.25;
+        const pair = boilOffsets[i % boilOffsets.length];
+        tl.set(grain, { x: pair[0], y: pair[1] }, t);
+        if (inkTurb) {
+          tl.set(inkTurb, { attr: { seed: (i % 6) + 2 } }, t);
+        }
+      }
+
+      // ================================================================
+      // BEAT 1: ORIGIN - 1,500M MOUNT KINABALU (0.00s -> 5.40s)
+      // ================================================================
+      tl.set("#scene-1", { opacity: 1 }, 0);
+      // Opening DSLR rack-focus: FG coffee branch sharp -> racks deep onto Mt Kinabalu
+      tl.fromTo(
+        "#s1-bg",
+        { scale: 1.04, y: 18, filter: "blur(7px)" },
+        { scale: 1.13, y: -26, filter: "blur(0px)", duration: 2.1, ease: "power2.out" },
+        0.0
+      );
+      tl.to("#s1-bg", { scale: 1.19, y: -46, duration: 3.3, ease: "none" }, 2.1);
+
+      // FG native RGBA Arabica branch moves at 1.35x parallax and melts into lush optical bokeh
+      tl.fromTo(
+        "#s1-fg-branch",
+        { x: 55, y: 40, rotation: -3, scale: 1.02, filter: "blur(0.5px)" },
+        { x: -18, y: -12, rotation: 0.5, scale: 1.07, filter: "blur(11px)", duration: 2.3, ease: "power2.inOut" },
+        0.0
+      );
+      tl.to("#s1-fg-branch", { x: -65, y: -48, rotation: 2.5, scale: 1.13, duration: 3.1, ease: "none" }, 2.3);
+
+      // Editorial 1,500M callout snaps cleanly on 1.30s tick
+      tl.fromTo(
+        "#s1-elev",
+        { opacity: 0, y: 24, filter: "blur(5px)" },
+        { opacity: 1, y: 0, filter: "blur(0px)", duration: 0.45, ease: "power3.out" },
+        1.15
+      );
+      tl.fromTo(
+        "#s1-rule",
+        { scaleX: 0 },
+        { scaleX: 1, duration: 0.55, ease: "power2.out" },
+        1.30
+      );
+      tl.fromTo(
+        "#s1-sub",
+        { opacity: 0, y: 10 },
+        { opacity: 0.88, y: 0, duration: 0.45, ease: "power2.out" },
+        1.42
+      );
+
+      // Chris Moran ease-in velocity-peak push into hard cut at 5.40s
+      tl.to("#cam-1", { scale: 1.14, y: -24, filter: "blur(4px)", duration: 0.34, ease: "power3.in" }, 5.06);
+      tl.set("#scene-1", { opacity: 0 }, 5.40);
+
+      // ================================================================
+      // BEAT 2: CRAFT - 18 SLOW HOURS (5.40s -> 11.40s)
+      // ================================================================
+      tl.set("#scene-2", { opacity: 1 }, 5.40);
+      tl.fromTo(
+        "#cam-2",
+        { scale: 1.08, filter: "blur(5px)" },
+        { scale: 1.0, filter: "blur(0px)", duration: 0.36, ease: "power3.out" },
+        5.40
+      );
+      tl.fromTo(
+        "#s2-bg",
+        { scale: 1.03, y: -18 },
+        { scale: 1.13, y: 20, duration: 5.7, ease: "none" },
+        5.40
+      );
+
+      // FG native RGBA roasted beans parallax accent (1.35x) with optical focus breathe
+      tl.fromTo(
+        "#s2-fg-beans",
+        { x: -35, y: 36, rotation: -6, filter: "blur(10px)" },
+        { x: 24, y: -18, rotation: 3, filter: "blur(2.5px)", duration: 2.2, ease: "power2.out" },
+        5.40
+      );
+      tl.to("#s2-fg-beans", { x: 65, y: -44, rotation: 7, filter: "blur(8px)", duration: 3.5, ease: "none" }, 7.60);
+
+      // Editorial phrase settles cleanly first
+      tl.fromTo(
+        "#s2-callout-wrap",
+        { opacity: 0, y: 18 },
+        { opacity: 1, y: 0, duration: 0.45, ease: "power2.out" },
+        5.60
+      );
+
+      // CHRIS MORAN CONTRAST CALLOUT at 6.45s: dim surrounding words to 22%, punch in 10%, keep target razor sharp
+      tl.to(".s2-dim", { opacity: 0.22, filter: "blur(1.5px)", duration: 0.38, ease: "power2.out" }, 6.45);
+      tl.to("#s2-callout-wrap", { scale: 1.09, x: 10, duration: 0.48, ease: "power3.out" }, 6.45);
+      tl.fromTo(
+        "#s2-target",
+        { scale: 0.98 },
+        { scale: 1.03, duration: 0.42, ease: "power3.out" },
+        6.45
+      );
+
+      // Ease-in velocity-peak hard cut at 11.40s
+      tl.to("#cam-2", { scale: 1.14, y: 20, filter: "blur(4px)", duration: 0.34, ease: "power3.in" }, 11.06);
+      tl.set("#scene-2", { opacity: 0 }, 11.40);
+
+      // ================================================================
+      // BEAT 3: HERO BOTTLE & TASTING NOTES (11.40s -> 17.40s)
+      // ================================================================
+      tl.set("#scene-3", { opacity: 1 }, 11.40);
+      tl.fromTo(
+        "#cam-3",
+        { scale: 1.09, filter: "blur(5px)" },
+        { scale: 1.0, filter: "blur(0px)", duration: 0.38, ease: "power3.out" },
+        11.40
+      );
+      tl.fromTo(
+        "#s3-bg",
+        { scale: 1.04, y: 12 },
+        { scale: 1.13, y: -22, duration: 5.7, ease: "none" },
+        11.40
+      );
+
+      // Opening line: "No bitterness. No shortcuts."
+      tl.fromTo("#s3-kicker", { opacity: 0, y: 12 }, { opacity: 0.92, y: 0, duration: 0.4, ease: "power2.out" }, 11.55);
+      tl.set(["#s3-note-1", "#s3-note-2", "#s3-note-3"], { opacity: 0.18, scale: 0.96, filter: "blur(1.5px)" }, 11.40);
+
+      // 12.60s: Dark cacao Contrast Callout
+      tl.to("#s3-kicker", { opacity: 0.24, duration: 0.3 }, 12.55);
+      tl.to("#s3-note-1", { opacity: 1, scale: 1.05, filter: "blur(0px)", duration: 0.28, ease: "power3.out" }, 12.60);
+
+      // 14.00s: Wild honey Contrast Callout
+      tl.to("#s3-note-1", { opacity: 0.22, scale: 0.97, filter: "blur(1.5px)", duration: 0.28, ease: "power2.out" }, 13.95);
+      tl.to("#s3-note-2", { opacity: 1, scale: 1.06, filter: "blur(0px)", duration: 0.28, ease: "power3.out" }, 14.00);
+
+      // 15.35s: Crisp mountain finish Contrast Callout
+      tl.to("#s3-note-2", { opacity: 0.22, scale: 0.97, filter: "blur(1.5px)", duration: 0.28, ease: "power2.out" }, 15.30);
+      tl.to("#s3-note-3", { opacity: 1, scale: 1.05, filter: "blur(0px)", duration: 0.28, ease: "power3.out" }, 15.35);
+
+      // Ease-in velocity-peak + 2-frame warm low-shutter camera flash cut at 17.40s
+      tl.to("#cam-3", { scale: 1.15, filter: "blur(4px)", duration: 0.34, ease: "power3.in" }, 17.06);
+      tl.to("#flash-cut", { opacity: 0.42, duration: 0.08, ease: "power2.in" }, 17.32);
+      tl.to("#flash-cut", { opacity: 0, duration: 0.16, ease: "power2.out" }, 17.40);
+      tl.set("#scene-3", { opacity: 0 }, 17.40);
+
+      // ================================================================
+      // BEAT 4: SENSORY PAYOFF - ICE POUR (17.40s -> 21.80s)
+      // ================================================================
+      tl.set("#scene-4", { opacity: 1 }, 17.40);
+      tl.fromTo(
+        "#cam-4",
+        { scale: 1.08, filter: "blur(5px)" },
+        { scale: 1.0, filter: "blur(0px)", duration: 0.35, ease: "power3.out" },
+        17.40
+      );
+      tl.fromTo(
+        "#s4-bg",
+        { scale: 1.04, y: 16 },
+        { scale: 1.15, y: -22, duration: 4.1, ease: "none" },
+        17.40
+      );
+
+      // Brand title over sunlit travertine upper negative space
+      tl.fromTo(
+        "#s4-title",
+        { opacity: 0, y: 20, filter: "blur(4px)" },
+        { opacity: 1, y: 0, filter: "blur(0px)", duration: 0.45, ease: "power3.out" },
+        17.95
+      );
+      tl.fromTo(
+        "#s4-sub",
+        { opacity: 0, y: 10 },
+        { opacity: 0.85, y: 0, duration: 0.40, ease: "power2.out" },
+        18.20
+      );
+
+      // Ease-in push into archival cotton end card at 21.80s
+      tl.to("#cam-4", { scale: 1.13, filter: "blur(4px)", duration: 0.34, ease: "power3.in" }, 21.46);
+      tl.set("#scene-4", { opacity: 0 }, 21.80);
+
+      // ================================================================
+      // BEAT 5: ARCHIVAL COTTON END CARD + NATIVE RGBA BOTTLE (21.80s -> 26.50s)
+      // ================================================================
+      tl.set("#scene-5", { opacity: 1 }, 21.80);
+      tl.fromTo(
+        "#cam-5",
+        { scale: 1.05, filter: "blur(4px)" },
+        { scale: 1.0, filter: "blur(0px)", duration: 0.42, ease: "power3.out" },
+        21.80
+      );
+
+      // Seamless oversized 122% cotton paper BG (0.65x gentle parallax, zero tile seams)
+      tl.fromTo(
+        "#s5-bg",
+        { scale: 1.0, y: -20 },
+        { scale: 1.04, y: 14, duration: 4.7, ease: "none" },
+        21.80
+      );
+
+      // Hero native 4-channel RGBA frosted amber bottle (MG 1.0x)
+      tl.fromTo(
+        "#s5-bottle-img",
+        { opacity: 0, y: 26, scale: 0.95 },
+        { opacity: 1, y: -4, scale: 1.01, duration: 0.75, ease: "power3.out" },
+        21.85
+      );
+      tl.to("#s5-bottle-img", { y: -16, scale: 1.03, duration: 3.9, ease: "none" }, 22.60);
+
+      tl.fromTo(
+        "#s5-bottle-shadow",
+        { opacity: 0, scale: 0.85 },
+        { opacity: 1, scale: 1.0, duration: 0.75, ease: "power2.out" },
+        21.90
+      );
+
+      // FG native RGBA roasted beans beside bottle base (1.35x parallax)
+      tl.fromTo(
+        "#s5-beans-img",
+        { opacity: 0, x: 26, y: 22, scale: 0.94 },
+        { opacity: 1, x: 0, y: 0, scale: 1.0, duration: 0.75, ease: "power3.out" },
+        22.05
+      );
+      tl.to("#s5-beans-img", { x: -12, y: -12, duration: 3.7, ease: "none" }, 22.80);
+
+      // Editorial lockup reveal
+      tl.fromTo("#s5-brand", { opacity: 0, y: 18 }, { opacity: 1, y: 0, duration: 0.50, ease: "power3.out" }, 22.15);
+      tl.fromTo("#s5-sub", { opacity: 0, y: 10 }, { opacity: 0.85, y: 0, duration: 0.45, ease: "power2.out" }, 22.35);
+      tl.fromTo("#s5-rule", { scaleX: 0 }, { scaleX: 1, duration: 0.55, ease: "power2.out" }, 22.45);
+      tl.fromTo("#s5-tagline", { opacity: 0, y: 12 }, { opacity: 0.94, y: 0, duration: 0.50, ease: "power2.out" }, 22.65);
+      tl.fromTo("#s5-credit", { opacity: 0 }, { opacity: 0.56, duration: 0.50, ease: "power2.out" }, 23.10);
+
+      // Pad timeline to exact 26.50s
+      tl.to({}, { duration: 0.1 }, 26.40);
+
+      window.__timelines = window.__timelines || {};
+      window.__timelines["promo"] = tl;
+    })();
+  </script>
+</template>
