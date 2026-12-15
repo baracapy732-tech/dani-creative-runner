@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html
+  lang="en"
+  data-composition-variables='[
+    {"id":"brand","type":"string","label":"Brand","default":"DaniCreative.Co"},
+    {"id":"city","type":"string","label":"City","default":"KOTA KINABALU • SABAH"},
+    {"id":"cta_ig","type":"string","label":"Instagram CTA","default":"DM @danicreative.co"},
+    {"id":"cta_wa","type":"string","label":"WhatsApp CTA","default":"WhatsApp Us Today"}
+  ]'
+>
+  <head>
+    <meta charset="UTF-8" />
+    <title>DaniCreative.Co - The RM 10,000 Quote (Portfolio Promo 01)</title>
+    <link rel="stylesheet" href="assets/fonts/fonts.css" />
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
+    <style>
+      * { box-sizing: border-box; margin: 0; padding: 0; }
+      html, body { width: 1920px; height: 1080px; overflow: hidden; background: #F5F1E8; }
+      #root { position: relative; width: 1920px; height: 1080px; overflow: hidden; background: #F5F1E8; }
+    </style>
+  </head>
+  <body>
+    <div
+      id="root"
+      data-composition-id="main"
+      data-start="0"
+      data-duration="35"
+      data-width="1920"
+      data-height="1080"
+    >
+      <div
+        id="promo"
+        data-composition-id="promo"
+        data-composition-src="compositions/promo.html"
+        data-start="0"
+        data-duration="35"
+        data-track-index="1"
+        data-track-kind="graphics"
+        data-width="1920"
+        data-height="1080"
+      ></div>
+    </div>
+    <script>
+      window.__timelines = window.__timelines || {};
+      window.__timelines["main"] = gsap.timeline({ paused: true });
+    </script>
+  </body>
+</html>

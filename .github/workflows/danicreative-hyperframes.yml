@@ -82,6 +82,25 @@ jobs:
             exit 1
           fi
 
+      - name: Optional 3-Tier Audio Mix and Mux (Stage 8)
+        env:
+          JOB_DIR: ${{ inputs.job_dir }}
+          OUTPUT_NAME: ${{ inputs.output_name }}
+        run: |
+          set -euo pipefail
+          OUT_DIR="$PWD/render_out"
+          MASTER="$OUT_DIR/${OUTPUT_NAME}_master.mp4"
+          if [ -f "$JOB_DIR/mix_audio.py" ] && [ -f "$JOB_DIR/sfx_cues.json" ]; then
+            echo "Running deterministic 3-tier audio mix (VO + SFX + BGM)..."
+            python3 "$JOB_DIR/mix_audio.py" "$JOB_DIR" "$OUT_DIR/master_mix.wav"
+            ffmpeg -y -i "$MASTER" -i "$OUT_DIR/master_mix.wav" \
+              -map 0:v:0 -map 1:a:0 -c:v copy -c:a aac -b:a 192k -shortest \
+              "$OUT_DIR/${OUTPUT_NAME}_master_muxed.mp4"
+            mv "$OUT_DIR/${OUTPUT_NAME}_master_muxed.mp4" "$MASTER"
+          else
+            echo "No mix_audio.py/sfx_cues.json in job_dir; skipping audio mux."
+          fi
+
       - name: Export Multi-Ratio Deliverables with FFmpeg
         env:
           OUTPUT_NAME: ${{ inputs.output_name }}
@@ -136,7 +155,7 @@ jobs:
           echo "=== QC FFPROBE SUMMARY ==="
           for f in "$OUT_DIR/deliverables"/*.mp4; do
             echo "--- $(basename "$f") ---"
-            ffprobe -v error -select_streams v:0 -show_entries stream=width,height,r_frame_rate,codec_name -show_entries format=duration,size -of default=noprint_wrappers=1 "$f"
+            ffprobe -v error -show_entries stream=codec_type,codec_name,width,height,r_frame_rate,sample_rate,channels -show_entries format=duration,size -of default=noprint_wrappers=1 "$f"
           done
 
       - name: Upload to private Google Drive (optional)
