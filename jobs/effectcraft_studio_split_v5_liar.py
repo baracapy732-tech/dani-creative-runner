@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+﻿#!/usr/bin/env python3
 """
 EffectCraft Studio Split Proof v5 (9.5s, 1080p30).
   - Shot 1 (0.00 -> 3.50s): Mode A (Chris Moran / Vox Editorial Archival Bed + Contrast Separation + Safe-Zone Editorial Label + Pure Z Push-In)
@@ -324,12 +324,12 @@ app.endUndoGroup();
         check=True,
     )
 
-    final_mp4 = OUTPUTS_DIR / "EC_Studio_Split_V5_Liar.mp4"
+    final_mp4 = OUTPUTS_DIR / "EC_Studio_Split_V5_Liar_web.mp4"
     subprocess.run(
         [
             "ffmpeg", "-y", "-i", str(raw_mp4),
             "-vf", "noise=alls=5:allf=t+u,vignette=PI/6",
-            "-c:v", "libx264", "-preset", "medium", "-crf", "17",
+            "-c:v", "libx264", "-preset", "medium", "-crf", "22",
             "-pix_fmt", "yuv420p", "-movflags", "+faststart",
             str(final_mp4),
         ],
@@ -340,3 +340,4 @@ app.endUndoGroup();
 
 if __name__ == "__main__":
     main()
+
