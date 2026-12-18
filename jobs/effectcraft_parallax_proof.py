@@ -104,7 +104,19 @@ function keyLayerObj(lyr, matchName, keys) {{
         writeLn("WARN keyLayerObj null layer for " + matchName);
         return;
     }}
-    var p = lyr.property("ADBE Transform Group").property(matchName);
+    var tg = lyr.property("ADBE Transform Group");
+    if (!tg) {{
+        writeLn("WARN missing ADBE Transform Group for " + matchName);
+        return;
+    }}
+    var p = tg.property(matchName);
+    if (!p && matchName === "ADBE Point of Interest") {{
+        p = tg.property("ADBE Anchor Point");
+    }}
+    if (!p) {{
+        writeLn("WARN missing property " + matchName);
+        return;
+    }}
     for (var i = 0; i < keys.length; i++) {{
         p.setValueAtTime(keys[i][0], keys[i][1]);
     }}
