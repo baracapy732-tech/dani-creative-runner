@@ -32,10 +32,6 @@ def lerp3(a: tuple[float, float, float], b: tuple[float, float, float], u: float
 
 
 def sample_camera_track() -> tuple[list[list], list[list]]:
-    """Generate smooth curved 3D camera Position & Point of Interest keyframes."""
-    # Beat 1 (0.0 -> 2.8s): Tight on speaker -> Dolly back revealing room & FG silhouettes
-    # Beat 2 (2.8 -> 5.8s): Lateral parallax arc left revealing mid-back classified dossier
-    # Beat 3 (5.8 -> 8.0s): Tense slow push-in as crimson ink circle animates
     p0, poi0 = (1110.0, 415.0, -1080.0), (1080.0, 430.0, 0.0)
     p1, poi1 = (980.0, 515.0, -1720.0), (960.0, 520.0, 0.0)
     p2, poi2 = (700.0, 495.0, -1610.0), (850.0, 495.0, 50.0)
@@ -46,7 +42,6 @@ def sample_camera_track() -> tuple[list[list], list[list]]:
     steps = 32
     for i in range(steps + 1):
         t = round(8.0 * i / steps, 3)
-        # Subtle organic breathing drift
         drift_x = 6.0 * math.sin(t * 0.9)
         drift_y = 4.0 * math.cos(t * 0.7)
         if t <= 2.8:
@@ -104,10 +99,9 @@ function safeRun(cmd, params) {{
     }}
 }}
 
-function keyProp(comp, layerName, matchName, keys) {{
-    var lyr = comp.layer(layerName);
+function keyLayerObj(lyr, matchName, keys) {{
     if (!lyr) {{
-        writeLn("WARN keyProp missing layer: " + layerName);
+        writeLn("WARN keyLayerObj null layer for " + matchName);
         return;
     }}
     var p = lyr.property("ADBE Transform Group").property(matchName);
@@ -116,7 +110,16 @@ function keyProp(comp, layerName, matchName, keys) {{
     }}
 }}
 
-function addImageLayer(path, name, pos, scale, rotY, rotZ) {{
+function keyProp(comp, layerName, matchName, keys) {{
+    var lyr = comp.layer(layerName);
+    if (!lyr) {{
+        writeLn("WARN keyProp missing layer: " + layerName);
+        return;
+    }}
+    keyLayerObj(lyr, matchName, keys);
+}}
+
+function addImageLayer(comp, path, pos, scale, rotY, rotZ, addShadow) {{
     var imp = safeRun("file.import", {{ path: path }});
     if (!imp || !imp.items || imp.items.length === 0) {{
         writeLn("WARN import failed: " + path);
@@ -124,22 +127,25 @@ function addImageLayer(path, name, pos, scale, rotY, rotZ) {{
     }}
     var added = safeRun("layer.addItem", {{ item: imp.items[0] }});
     if (!added || !added.layer) {{
-        writeLn("WARN addItem failed: " + name);
+        writeLn("WARN addItem failed for " + path);
         return null;
     }}
     var lid = added.layer;
-    var lyr = comp.layer(lid);
-    if (lyr) {{ lyr.name = name; }}
-    safeRun("layer.setSwitch", {{ layers: [name], switch: "threeD", value: true }});
-    safeRun("prop.set", {{ layer: name, path: "transform/position", value: pos }});
-    safeRun("prop.set", {{ layer: name, path: "transform/scale", value: scale }});
+    safeRun("layer.setSwitch", {{ layers: [lid], switch: "threeD", value: true }});
+    safeRun("prop.set", {{ layer: lid, path: "transform/position", value: pos }});
+    safeRun("prop.set", {{ layer: lid, path: "transform/scale", value: scale }});
+    var lyr = comp.layer(1);
     if (rotY !== 0 && lyr) {{
         lyr.property("ADBE Transform Group").property("ADBE Rotate Y").setValue(rotY);
     }}
     if (rotZ !== 0 && lyr) {{
         lyr.property("ADBE Transform Group").property("ADBE Rotate Z").setValue(rotZ);
     }}
-    return name;
+    if (addShadow) {{
+        safeRun("effect.apply", {{ layer: lid, effect: "Drop Shadow" }});
+    }}
+    writeLn("Added layer id=" + lid + " (" + path + ")");
+    return lyr;
 }}
 
 // 0. Create 1920x1080 30fps 8.0s comp
@@ -154,28 +160,26 @@ safeRun("comp.new", {{
 var comp = app.project.activeItem;
 
 // 1. Far Background Hall (Z = +780, scaled up for zero black edge reveal)
-addImageLayer(bgPath, "BG_Hall", [960, 540, 780], [162, 162, 100], 0, 0);
+addImageLayer(comp, bgPath, [960, 540, 780], [162, 162, 100], 0, 0, false);
 
 // 2. Mid-Back Archival Dossier (Z = +210, slides/fades in as camera arcs left)
-addImageLayer(docPath, "Mid_Dossier", [465, 450, 210], [82, 82, 100], -9.0, -2.5);
-safeRun("effect.apply", {{ layer: "Mid_Dossier", effect: "Drop Shadow" }});
-keyProp(comp, "Mid_Dossier", "ADBE Opacity", [
+var docLyr = addImageLayer(comp, docPath, [465, 450, 210], [82, 82, 100], -9.0, -2.5, true);
+keyLayerObj(docLyr, "ADBE Opacity", [
     [0.0, 0],
     [2.4, 0],
     [3.1, 100],
     [8.0, 100]
 ]);
-keyProp(comp, "Mid_Dossier", "ADBE Position", [
+keyLayerObj(docLyr, "ADBE Position", [
     [2.4, [420, 490, 210]],
     [3.3, [465, 450, 210]],
     [8.0, [465, 450, 210]]
 ]);
 
 // 3. Hero Subject Cutout (Z = 0, sharp focal plane)
-addImageLayer(heroPath, "Hero_Speaker", [1055, 565, 0], [104, 104, 100], 0, 0);
-safeRun("effect.apply", {{ layer: "Hero_Speaker", effect: "Drop Shadow" }});
+addImageLayer(comp, heroPath, [1055, 565, 0], [104, 104, 100], 0, 0, true);
 
-// 4. Chris Moran Hand-Drawn Crimson Ink Circle + Trim Paths (Z = -70, floats in front of dossier)
+// 4. Chris Moran Hand-Drawn Crimson Ink Circle + Trim Paths (Z = +145, floats in front of dossier)
 if (comp && comp.layers) {{
     var inkLayer = comp.layers.addShape();
     inkLayer.name = "InkCalloutRing";
@@ -201,7 +205,7 @@ safeRun("effect.apply", {{ layer: "InkCalloutRing", effect: "Roughen Edges" }});
 safeRun("effect.apply", {{ layer: "InkCalloutRing", effect: "Posterize Time" }});
 
 // 5. Foreground Blurred Observers + Raised Hand (Z = -490 -> massive true 3D foreground parallax!)
-addImageLayer(fgPath, "FG_Observers", [960, 625, -490], [74, 74, 100], 0, 0);
+addImageLayer(comp, fgPath, [960, 625, -490], [74, 74, 100], 0, 0, false);
 
 // 6. 2-Node 35mm 3D Camera with smooth curved dolly-out + lateral parallax arc + push-in
 var cam = safeRun("layer.newCamera", {{ name: "MainCamera", preset: "35mm" }});
@@ -223,10 +227,14 @@ app.endUndoGroup();
         ["effectcraft-cli", "script", str(jsx_path), "--empty", "--save-as", str(ecproj_path)],
         capture_output=True,
         text=True,
-        check=True,
     )
     print("=== JSX STDOUT ===", flush=True)
     print(script_proc.stdout.strip(), flush=True)
+    if script_proc.stderr.strip():
+        print("=== JSX STDERR ===", flush=True)
+        print(script_proc.stderr.strip(), flush=True)
+    if script_proc.returncode != 0:
+        raise RuntimeError(f"effectcraft-cli script failed with exit code {script_proc.returncode}")
 
     # Wire 12fps Posterize Time & Roughen Edges boil on InkCalloutRing
     props_proc = subprocess.run(
