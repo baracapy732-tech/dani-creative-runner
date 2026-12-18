@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+﻿#!/usr/bin/env python3
 """
 EffectCraft Studio Split Proof v4 (7.0s, 1080p30).
 Demonstrates BOTH real studio background architectures back-to-back with ZERO X/Y camera panning:
@@ -64,10 +64,10 @@ def prep_studio_assets() -> dict[str, Path]:
         font_sm = ImageFont.load_default()
 
     # Left-side editorial margin annotation (sits in calm paper space next to speaker, zero box)
-    draw.text((140, 210), "EXHIBIT A", fill=(36, 32, 28, 232), font=font_lg)
-    draw.text((142, 276), "1978 HEARING RECORD", fill=(72, 66, 60, 215), font=font_sm)
+    draw.text((340, 260), "EXHIBIT A", fill=(36, 32, 28, 232), font=font_lg)
+    draw.text((342, 326), "1978 HEARING RECORD", fill=(72, 66, 60, 215), font=font_sm)
     # Imperfect multi-point hand-drawn red editorial underline
-    pts = [(136, 272), (240, 268), (345, 273), (445, 267), (495, 271)]
+    pts = [(336, 322), (440, 318), (545, 323), (645, 317), (695, 321)]
     draw.line(pts, fill=(182, 34, 30, 225), width=8, joint="curve")
     markup = markup.filter(ImageFilter.GaussianBlur(radius=0.5))
     markup_out = ASSETS_DIR / "mode_a_editorial_markup.png"
@@ -229,9 +229,9 @@ var comp = app.project.activeItem;
 // Low-contrast archival paper + blueprint bed at Z=+620 (moves physically in 3D space with camera)
 add3DPlane(comp, archivalBedPath, [960, 540, 620], [116, 116, 100], 0, 0, 0, false, 1);
 // High-contrast hero speaker cutout at Z=0 with drop shadow onto archival bed
-add3DPlane(comp, heroPath, [1040, 605, 0], [104, 104, 100], 0, 0, 0, true, 1);
+add3DPlane(comp, heroPath, [1110, 605, 0], [104, 104, 100], 0, 0, 0, true, 1);
 // Editorial letterpress label + hand-drawn red underline at Z=-120 (real 3D Z-parallax)
-add3DPlane(comp, markupPath, [960, 540, -120], [92, 92, 100], 0, 0, 0, false, 11);
+add3DPlane(comp, markupPath, [960, 540, 40], [100, 100, 100], 0, 0, 0, false, 11);
 
 // ================= SHOT 2 (3.5 -> 7.0s): MODE B UPGRADED 3D ROOM BOX =================
 add3DPlane(comp, backWallPath,  [960, 540, 800],   [102, 102, 100], 0, 0, 0, false, 2);
@@ -307,3 +307,4 @@ app.endUndoGroup();
 
 if __name__ == "__main__":
     main()
+
